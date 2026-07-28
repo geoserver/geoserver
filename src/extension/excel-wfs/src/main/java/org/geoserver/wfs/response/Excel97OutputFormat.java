@@ -5,6 +5,7 @@
  */
 package org.geoserver.wfs.response;
 
+import java.util.Set;
 import org.geoserver.config.GeoServer;
 import org.geoserver.excel.ExcelWriter;
 
@@ -15,11 +16,19 @@ import org.geoserver.excel.ExcelWriter;
  */
 public class Excel97OutputFormat extends ExcelOutputFormat {
 
+    static final String SHORT_NAME = "excel";
+    static final String MIME_TYPE = "application/vnd.ms-excel";
+
     /** Constructor setting the format type as "excel" in addition to file extension, and mime type */
     public Excel97OutputFormat(GeoServer gs) {
-        super(gs, "excel");
+        super(gs, Set.of(SHORT_NAME, MIME_TYPE));
         fileExtension = "xls";
-        mimeType = "application/msexcel";
+        mimeType = MIME_TYPE;
+    }
+
+    @Override
+    public String getCapabilitiesElementName() {
+        return SHORT_NAME;
     }
 
     @Override

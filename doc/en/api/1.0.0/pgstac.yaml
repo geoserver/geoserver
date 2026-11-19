@@ -1,0 +1,315 @@
+---
+swagger: '2.0'
+info:
+  version: 1.0.0
+  title: GeoServer PgSTAC
+  description: Manages the settings of the PgSTAC STAC API community module and the queryables of its PgSTAC database
+  contact:
+    name: GeoServer
+    email: 'geoserver-user@discourse.osgeo.org'
+    url: 'https://geoserver.org/comm/'
+host: localhost:8080
+basePath: /geoserver/rest
+
+paths:
+
+  /services/stac/settings:
+    get:
+      operationId: getPgStacSettings
+      tags:
+       - "PgSTAC"
+      summary: Get the PgSTAC service settings
+      description: |
+                   Returns the global settings of the STAC API, connection and access rules included.
+                   The database password (connection parameter passwd) is returned encrypted.
+                   The format can also be chosen with an extension: settings.xml, settings.json, settings.html.
+      produces:
+        - application/xml
+        - application/json
+        - text/html
+      responses:
+        200:
+          description: OK
+          schema:
+            $ref: "#/definitions/PgStacSettings"
+          examples:
+            application/xml: |
+              <pgstac>
+                <enabled>true</enabled>
+                <name>STAC</name>
+                <title>STAC API</title>
+                <abstrct>Earth observation catalog</abstrct>
+                <maxFeatures>1000</maxFeatures>
+                <defaultPageSize>10</defaultPageSize>
+                <skipNumberMatched>false</skipNumberMatched>
+                <useApiHydrate>false</useApiHydrate>
+                <statementTimeout>60</statementTimeout>
+                <serviceLevel>DISABLED</serviceLevel>
+                <connectionParameters>
+                  <entry key="dbtype">postgis</entry>
+                  <entry key="host">localhost</entry>
+                  <entry key="port">5432</entry>
+                  <entry key="database">pgstac</entry>
+                  <entry key="user">geoserver</entry>
+                  <entry key="passwd">crypt1:...</entry>
+                </connectionParameters>
+                <collectionAccessRules>
+                  <pgstacAccessRule>
+                    <cqlFilter>"id" = 'restricted'</cqlFilter>
+                    <roles>
+                      <string>ROLE_S2</string>
+                    </roles>
+                  </pgstacAccessRule>
+                </collectionAccessRules>
+                <itemAccessRules/>
+              </pgstac>
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+    put:
+      operationId: putPgStacSettings
+      tags:
+       - "PgSTAC"
+      summary: Update the PgSTAC service settings
+      description: |
+                   Copies the members present in the body onto the current settings, the others keep their value.
+                   The password can be sent encrypted, as returned by GET, or in plain text, and is stored encrypted.
+      consumes:
+        - application/xml
+        - text/xml
+        - application/json
+        - text/json
+      parameters:
+        - name: body
+          in: body
+          required: true
+          description: The settings to change
+          schema:
+            $ref: "#/definitions/PgStacSettings"
+      responses:
+        200:
+          description: OK
+        400:
+          description: Bad Request. The body cannot be parsed, or an access rule filter cannot be run by PgSTAC.
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+    post:
+      operationId: postPgStacSettings
+      tags:
+       - "PgSTAC"
+      description: Invalid. Use PUT to change the settings.
+      responses:
+        405:
+          description: Method Not Allowed
+
+  /services/stac/queryables:
+    get:
+      operationId: getPgStacQueryables
+      tags:
+       - "PgSTAC"
+      summary: List the PgSTAC queryables
+      description: Returns every row of the PgSTAC queryables table, ordered by name.
+      produces:
+        - application/json
+      responses:
+        200:
+          description: OK
+          schema:
+            $ref: "#/definitions/QueryableList"
+          examples:
+            application/json: |
+              {
+                "queryables": [
+                  {
+                    "name": "eo:cloud_cover",
+                    "collection_ids": null,
+                    "definition": {"type": "number"},
+                    "property_path": null,
+                    "property_wrapper": "to_float",
+                    "property_index_type": "BTREE"
+                  }
+                ]
+              }
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+
+  /services/stac/queryables/{name}:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        type: string
+        description: The property name, for example eo:cloud_cover
+    get:
+      operationId: getPgStacQueryable
+      tags:
+       - "PgSTAC"
+      summary: Get the entries of one queryable
+      description: Returns the rows of the property, one per set of collections.
+      produces:
+        - application/json
+      responses:
+        200:
+          description: OK
+          schema:
+            $ref: "#/definitions/QueryableList"
+        404:
+          description: Not Found. The property has no entry.
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+    put:
+      operationId: putPgStacQueryable
+      tags:
+       - "PgSTAC"
+      summary: Create or replace a queryable
+      description: |
+                   Registers the property for the collections in the body, replacing the entry for the same collections.
+                   A name in the body is ignored. PgSTAC creates or drops the matching index, which can take a while on
+                   large catalogs.
+      consumes:
+        - application/json
+      parameters:
+        - name: body
+          in: body
+          required: true
+          schema:
+            $ref: "#/definitions/Queryable"
+      responses:
+        200:
+          description: OK
+        400:
+          description: Bad Request. The body is not a JSON object, or PgSTAC refuses its content.
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+    delete:
+      operationId: deletePgStacQueryable
+      tags:
+       - "PgSTAC"
+      summary: Remove a queryable
+      description: Removes the entry of the property for exactly the given collections, or the one for all collections.
+      parameters:
+        - name: collections
+          in: query
+          required: false
+          type: array
+          items:
+            type: string
+          collectionFormat: csv
+          description: The collections of the entry to remove; leave out for the entry applying to all collections
+      responses:
+        200:
+          description: OK
+        404:
+          description: Not Found. No entry for the property and collections.
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+
+definitions:
+  PgStacSettings:
+    title: pgstac
+    type: object
+    properties:
+      enabled:
+        type: boolean
+        description: When false, the STAC API answers no request
+      title:
+        type: string
+        description: Title of the landing page
+      abstrct:
+        type: string
+        description: Description of the landing page
+      maxFeatures:
+        type: integer
+        description: Largest page returned, caps the requested limit
+      defaultPageSize:
+        type: integer
+        description: Page size when the request has no limit
+      skipNumberMatched:
+        type: boolean
+        description: When true, searches do not count the matching items
+      useApiHydrate:
+        type: boolean
+        description: When true, items are hydrated in GeoServer instead of in the database
+      statementTimeout:
+        type: integer
+        description: Seconds a database call can run before being cancelled, 0 for no limit
+      serviceLevel:
+        type: string
+        description: Whether administrators can change the catalog with the STAC transaction requests
+        enum:
+          - DISABLED
+          - TRANSACTIONAL
+      connectionParameters:
+        type: object
+        description: The PostGIS style connection parameters, as entry elements with a key attribute in XML
+        additionalProperties:
+          type: string
+      collectionAccessRules:
+        type: array
+        items:
+          $ref: "#/definitions/AccessRule"
+      itemAccessRules:
+        type: array
+        items:
+          $ref: "#/definitions/AccessRule"
+  AccessRule:
+    title: pgstacAccessRule
+    type: object
+    properties:
+      collection:
+        type: string
+        description: The collection an item rule applies to, missing on collection rules
+      cqlFilter:
+        type: string
+        description: ECQL filter selecting the collections or items the rule hides
+      roles:
+        type: array
+        description: The roles allowed to see what the filter selects
+        items:
+          type: string
+  QueryableList:
+    title: queryables
+    type: object
+    properties:
+      queryables:
+        type: array
+        items:
+          $ref: "#/definitions/Queryable"
+  Queryable:
+    title: queryable
+    description: One row of the PgSTAC queryables table
+    type: object
+    properties:
+      name:
+        type: string
+        description: The property name, read only
+      collection_ids:
+        type: array
+        description: The collections the entry applies to, null for all of them
+        items:
+          type: string
+      definition:
+        type: object
+        description: The JSON schema of the property
+      property_path:
+        type: array
+        description: The keys under which the value is read in the item, when not those of the name
+        items:
+          type: string
+      property_wrapper:
+        type: string
+        description: The PgSTAC function converting the stored value, for example to_float; text when null
+      property_index_type:
+        type: string
+        description: The index to create on the property, for example BTREE; no index when null

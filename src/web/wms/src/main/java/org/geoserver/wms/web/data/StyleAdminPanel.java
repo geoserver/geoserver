@@ -16,8 +16,6 @@ import java.io.OutputStream;
 import java.io.Serial;
 import java.io.StringReader;
 import java.net.URLConnection;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -44,7 +42,6 @@ import org.apache.wicket.markup.html.image.Image;
 import org.apache.wicket.model.CompoundPropertyModel;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.Model;
-import org.apache.wicket.request.resource.AbstractResource;
 import org.apache.wicket.util.string.Strings;
 import org.apache.wicket.validation.IValidatable;
 import org.apache.wicket.validation.IValidator;
@@ -64,8 +61,7 @@ import org.geoserver.web.data.workspace.WorkspacesModel;
 import org.geoserver.web.wicket.GeoServerAjaxFormLink;
 import org.geoserver.web.wicket.ParamResourceModel;
 import org.geoserver.web.wicket.Select2DropDownChoice;
-import org.geoserver.wms.GetLegendGraphicRequest;
-import org.geoserver.wms.legendgraphic.BufferedImageLegendGraphicBuilder;
+import org.geoserver.wms.web.LegendGraphicResource;
 import org.geoserver.wms.web.publish.StyleChoiceRenderer;
 import org.geoserver.wms.web.publish.StyleTypeChoiceRenderer;
 import org.geoserver.wms.web.publish.StyleTypeModel;
@@ -302,23 +298,14 @@ public class StyleAdminPanel extends StyleEditTabPanel {
         legendContainer = new WebMarkupContainer("legendContainer");
         legendContainer.setOutputMarkupId(true);
         add(legendContainer);
-        this.legendImg = new Image("legendImg", new AbstractResource() {
+        this.legendImg = new Image("legendImg", new LegendGraphicResource() {
 
             @Serial
             private static final long serialVersionUID = -6932528694575832606L;
 
             @Override
-            protected ResourceResponse newResourceResponse(Attributes attributes) {
-                ResourceResponse rr = new ResourceResponse();
-                rr.setContentType("image/png");
-                rr.setWriteCallback(new WriteCallback() {
-                    @Override
-                    public void writeData(Attributes attributes) throws IOException {
-                        ImageIO.write(
-                                legendImage, "PNG", attributes.getResponse().getOutputStream());
-                    }
-                });
-                return rr;
+            protected BufferedImage getLegendGraphic() {
+                return legendImage;
             }
         });
         legendContainer.add(this.legendImg);
@@ -393,16 +380,7 @@ public class StyleAdminPanel extends StyleEditTabPanel {
                         si.setFormatVersion(version);
                         Style style = dd.parsedStyle(si);
                         if (style != null) {
-                            GetLegendGraphicRequest request = new GetLegendGraphicRequest();
-                            request.setLayer(null);
-                            request.setStyle(style);
-                            request.setStrict(false);
-                            Map<String, String> legendOptions = new HashMap<>();
-                            legendOptions.put("forceLabels", "on");
-                            legendOptions.put("fontAntiAliasing", "true");
-                            request.setLegendOptions(legendOptions);
-                            BufferedImageLegendGraphicBuilder builder = new BufferedImageLegendGraphicBuilder();
-                            legendImage = builder.buildLegendGraphic(request);
+                            legendImage = LegendGraphicResource.buildLegendGraphic(style);
                             legendImg.setVisible(true);
                         }
                     } catch (IOException e) {

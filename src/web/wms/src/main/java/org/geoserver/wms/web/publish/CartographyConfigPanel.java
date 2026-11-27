@@ -40,6 +40,7 @@ import org.geoserver.web.publish.PublishedConfigurationPanel;
 import org.geoserver.web.util.MapModel;
 import org.geoserver.web.wicket.LiveCollectionModel;
 import org.geoserver.web.wicket.Select2DropDownChoice;
+import org.geoserver.wms.web.LegendGraphicResource;
 import org.geotools.util.logging.Logging;
 
 /**
@@ -88,12 +89,10 @@ public class CartographyConfigPanel extends PublishedConfigurationPanel<LayerInf
                 new Select2DropDownChoice<>("defaultStyle", defaultStyleModel, styles, new StyleChoiceRenderer());
         defaultStyle.setRequired(true);
         styleContainer.add(defaultStyle);
-        final Image defStyleImg = new NonCachingImage("defaultStyleLegendGraphic");
+        final Image defStyleImg =
+                new NonCachingImage("defaultStyleLegendGraphic", new LegendGraphicResource(defaultStyleModel));
         defStyleImg.setOutputMarkupId(true);
         styleContainer.add(defStyleImg);
-
-        final LegendGraphicAjaxUpdater defaultStyleUpdater =
-                new LegendGraphicAjaxUpdater(defStyleImg, defaultStyleModel);
 
         defaultStyle.add(new OnChangeAjaxBehavior() {
             @Serial
@@ -101,7 +100,7 @@ public class CartographyConfigPanel extends PublishedConfigurationPanel<LayerInf
 
             @Override
             protected void onUpdate(AjaxRequestTarget target) {
-                defaultStyleUpdater.updateStyleImage(target);
+                target.add(defStyleImg);
             }
         });
 

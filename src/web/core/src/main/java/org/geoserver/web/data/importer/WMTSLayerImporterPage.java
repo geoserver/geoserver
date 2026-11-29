@@ -34,7 +34,6 @@ import org.geoserver.web.wicket.GsIcon;
 import org.geoserver.web.wicket.ParamResourceModel;
 import org.geoserver.web.wicket.SimpleAjaxLink;
 
-// TODO WICKET8 - Verify this page works OK
 public class WMTSLayerImporterPage extends GeoServerSecuredPage {
 
     @Serial

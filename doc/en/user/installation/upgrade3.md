@@ -1,22 +1,24 @@
 # Upgrading GeoServer 3
 
-## Upgrading GeoServer 3.1.0 Guidance
+GeoServer 3 was released June 2026 as the first major upgrade from the GeoServer 2 series.
+
+## Upgrading GeoServer 3.0.2 Guidance
 
 ### Client address behind a reverse proxy
 
-GeoServer now resolves the client address in one place, in the same way as the Tomcat remote IP valve, and only trusts a reverse proxy on the local host by default. If the proxy runs on another host, set the `GEOSERVER_TRUSTED_PROXIES` [application property](../configuration/properties/index.md) to its address or address range. Otherwise logs, monitoring, control flow and IP-based security rules see the proxy address for every request. GeoServer logs a warning the first time a request carries `X-Forwarded-For` from a host that is not listed.
+GeoServer now only trusts `X-Forwarded-For` from a reverse proxy on the local host. If your proxy runs on another host or container, set the `GEOSERVER_TRUSTED_PROXIES` [application property](../configuration/properties/index.md) to its address or address range. See [Client address behind a reverse proxy](../production/misc.md#client-address-behind-a-reverse-proxy) for details.
 
-Docker and Kubernetes often run the proxy in another container, so GeoServer sees a bridge or pod address such as `172.17.0.1`, which must be listed too. Until it is, an `ip=` control flow limit acts as one limit for the whole server, and a blacklist entry for that address blocks everyone.
+A customized `web.xml` needs the new `Remote IP Resolution` filter, see [Customized web.xml](../production/misc.md#customized-webxml).
 
-The proxy must overwrite `X-Forwarded-For` or append the client address to it. A proxy that passes the header on unchanged lets the client choose its own address, for example to skip the brute force delay with a whitelisted IP. Nginx does this unless `proxy_set_header X-Forwarded-For` is configured.
+### WCS reads overviews by default
 
-On Kubernetes, list the address range of the ingress controller pods. To see the real client address, the Service in front of the ingress controller needs `externalTrafficPolicy: Local`.
+When the WCS settings do not set an overview policy, WCS now uses **Higher resolution overview**: a GetCoverage request for a lower resolution than the data reads the overview just finer than the request, instead of the native resolution. Scaled requests take much less CPU and memory, and their output changes: the pixel values come from the overview, which usually holds averages, instead of being picked from the native pixels.
 
-A customized `web.xml` needs the new `Remote IP Resolution` filter, mapped right after the character encoding filter, as in the `web.xml` shipped with GeoServer.
+A policy set in the WCS settings stays as it is. Saving the WCS settings page writes the policy it shows, so a data directory whose WCS settings were saved before 3.1 usually holds **Don't use overviews** and keeps it: check the setting after the upgrade. To get the previous behavior back, set **Overview policy** to **Don't use overviews** on the WCS settings page.
+
+The names of two choices in that list were swapped. **Higher resolution overview** now names the policy that reads the overview finer than the request (`QUALITY` in `wcs.xml` and the REST API), and **Lower resolution overview** the one that reads the overview coarser than the request (`SPEED`). Saved settings do not change, only the names shown.
 
 ## Upgrading GeoServer 3.0.0 Guidance
-
-GeoServer 3.0.x is scheduled for release in April/May 2026.
 
 The upgrade to GeoServer 3.0 is seamless maintaining the same data directory and Java 17 environment as used previously for GeoServer 2.28.
 

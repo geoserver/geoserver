@@ -196,8 +196,11 @@ class IdentifierTest(HostileCase):
         self.assert_clean(feed, text)
     def test_bad_cve_ids_are_omitted_and_the_advisory_is_kept(self):
         for bad in ("<b>CVE-2026-0001</b>", "CVE-26-1", "cve-2026-00000", 5, ["CVE-2026-00000"], "CVE-2026-00000 "):
-            advisory = cv.transform_advisory(raw_advisory(cve_id=bad))
+            logged = []
+            advisory = cv.transform_advisory(raw_advisory(cve_id=bad), log=logged.append)
             self.assertNotIn("cve_id", advisory, repr(bad))
+            self.assertEqual(1, len(logged), repr(bad))
+            self.assertIn("invalid cve_id omitted", logged[0])
             feed, text, _ = generate([raw_advisory(cve_id=bad)])
             self.assert_clean(feed, text)
             self.assertEqual(1, len(feed["advisories"]))
@@ -355,8 +358,17 @@ class ParseJsonTest(unittest.TestCase):
         while isinstance(node, dict):
             node, levels = node["a"], levels + 1
         self.assertIs(cv.POISON, node)
-        with self.assertRaises(cv.FeedError):
-            cv.parse_api_json("[" * 100000 + "]" * 100000)
+        # a very deep document is refused where the parser hits its recursion limit, and parsed and
+        # cut at MAX_JSON_DEPTH where it does not (Python 3.14 on Linux); it is never returned deep
+        try:
+            deep = cv.parse_api_json("[" * 100000 + "]" * 100000)
+        except cv.FeedError:
+            return
+        depth = 0
+        while isinstance(deep, list) and deep:
+            deep, depth = deep[0], depth + 1
+        self.assertIs(cv.POISON, deep)
+        self.assertLessEqual(depth, cv.MAX_JSON_DEPTH)
     def test_invalid_json_and_oversized_responses_are_rejected(self):
         for text in ("", "{", "[1,]", "nope"):
             with self.assertRaises(cv.FeedError, msg=text):
@@ -581,7 +593,7 @@ class DegradeNotBlockTest(HostileCase):
         self.assertNotIn("<", lines[0])
         self.assertEqual("excluded GHSA-aaaa-aaaa-aaaa", lines[1])
 
-    def run_main(self, releases, advisories, existing=None):
+    def run_main(self, releases, advisories, existing=None, tags=(), dates=None, pom=None):
         import contextlib
         import io
         import tempfile
@@ -591,9 +603,15 @@ class DegradeNotBlockTest(HostileCase):
             output = Path(directory) / "versions.json"
             if existing is not None:
                 output.write_text(existing, encoding="utf-8")
+            pom_path = Path(directory) / "pom.xml"
+            if pom is not None:
+                pom_path.write_text(pom, encoding="utf-8")
             buffer, errors = io.StringIO(), io.StringIO()
             with mock.patch.object(cv, "OUTPUT_PATH", output), \
+                    mock.patch.object(cv, "POM_PATH", pom_path), \
                     mock.patch.object(cv, "fetch_releases", side_effect=releases), \
+                    mock.patch.object(cv, "fetch_tags", return_value=list(tags)), \
+                    mock.patch.object(cv, "commit_date", side_effect=lambda sha, log=print: (dates or {}).get(sha)), \
                     mock.patch.object(cv, "fetch_raw_advisories", side_effect=advisories), \
                     mock.patch.object(cv, "BlogLookup", lambda now, log: no_blog), \
                     contextlib.redirect_stdout(buffer), contextlib.redirect_stderr(errors):
@@ -617,23 +635,53 @@ class DegradeNotBlockTest(HostileCase):
         self.assertIn("GHSA-abcd-efgh-ijkl", ids)
 
     def test_main_keeps_publishing_when_github_content_is_unreadable(self):
-        first = cv.build_feed(real_releases(), [raw_advisory()], no_blog, None, NOW)
+        pom = "<project><artifactId>geoserver</artifactId><version>3.1.0-SNAPSHOT</version></project>"
+        main = {"series": "3.1.x", "version": "3.1.0-SNAPSHOT"}
+        first = cv.build_feed(real_releases(), [raw_advisory()], no_blog, None, NOW, main=main)
         existing = cv.serialize(first)
-        code, written, out, _ = self.run_main([None], [None], existing)
+        code, written, out, _ = self.run_main([None], [None], existing, pom=pom)
         self.assertIsNone(code)
         self.assertEqual(existing, written)
         self.assertEqual(2, out.count("::warning::"))
 
+    def test_main_publishes_a_tagged_version_that_has_no_release_yet(self):
+        sha = "b" * 40
+        code, written, _, err = self.run_main(
+            [real_releases()], [[]], tags=[("2.28.6", sha)], dates={sha: "2026-10-16T18:45:01Z"}
+        )
+        self.assertIsNone(code)
+        self.assertEqual("", err)
+        self.assertEqual([], validate_feed.validate_text(written.encode("utf-8")))
+        entry = {e["series"]: e for e in json.loads(written)["series"]}["2.28.x"]
+        self.assertEqual(("2.28.6", "2026-10-16T18:45:01Z"), (entry["latest_version"], entry["published_at"]))
+
+    def test_main_publishes_the_development_version_from_the_pom(self):
+        pom = "<project><artifactId>geoserver</artifactId><version>3.1.0-SNAPSHOT</version></project>"
+        code, written, _, err = self.run_main([real_releases()], [[]], pom=pom)
+        self.assertIsNone(code)
+        self.assertEqual("", err)
+        self.assertEqual([], validate_feed.validate_text(written.encode("utf-8")))
+        self.assertEqual({"series": "3.1.x", "version": "3.1.0-SNAPSHOT"}, json.loads(written)["main"])
+
+    def test_main_keeps_the_last_development_version_when_the_pom_is_unreadable(self):
+        pom = "<project><artifactId>geoserver</artifactId><version>3.1.0-SNAPSHOT</version></project>"
+        first = self.run_main([real_releases()], [[]], pom=pom)[1]
+        code, written, out, _ = self.run_main([real_releases()], [[]], existing=first)
+        self.assertIsNone(code)
+        self.assertIn("pom of the main branch is unreadable", out)
+        self.assertEqual(json.loads(first)["main"], json.loads(written)["main"])
+
     def test_main_fails_only_when_github_cannot_be_reached(self):
+        import io
         import urllib.error
 
+        unavailable = urllib.error.HTTPError("https://x", 503, "unavailable", {}, io.BytesIO())
+        self.addCleanup(unavailable.close)
         code, written, _, err = self.run_main(urllib.error.URLError("down"), [[]])
         self.assertEqual(1, code)
         self.assertIsNone(written)
         self.assertIn("could not be reached", err)
-        code, written, _, err = self.run_main(
-            [real_releases()], urllib.error.HTTPError("https://x", 503, "unavailable", {}, None)
-        )
+        code, written, _, err = self.run_main([real_releases()], unavailable)
         self.assertEqual(1, code)
         self.assertIn("HTTP 503", err)
         code, _, _, err = self.run_main([None], [None])

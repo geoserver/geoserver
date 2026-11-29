@@ -21,6 +21,9 @@ All requests are unauthenticated and use a generic User-Agent. The script runs
 on GitHub-hosted runners and has no dependency beyond the Python standard
 library.
 
+A version counts as released once it is tagged, even before GitHub has a
+release record for it. See add_tagged_versions.
+
 Phase inference (no configuration file):
   1. Group proper releases into events: releases within 24 hours of the
      earliest release in the group.
@@ -48,6 +51,8 @@ from pathlib import Path
 from typing import NamedTuple
 
 GITHUB_RELEASES = "https://api.github.com/repos/geoserver/geoserver/releases?per_page=100"
+GITHUB_TAGS = "https://api.github.com/repos/geoserver/geoserver/tags?per_page=100"
+GITHUB_COMMIT = "https://api.github.com/repos/geoserver/geoserver/commits/"
 GITHUB_ADVISORIES = "https://api.github.com/repos/geoserver/geoserver/security-advisories?per_page=100"
 BLOG_POSTS_API = "https://api.github.com/repos/geoserver/geoserver.github.io/contents/_posts"
 RAW_POST_BASE = "https://raw.githubusercontent.com/geoserver/geoserver.github.io/main/_posts/"
@@ -56,6 +61,7 @@ RELEASE_URL_BASE = "https://github.com/geoserver/geoserver/releases/tag/"
 USER_AGENT = "gs-updates-checker-feed"
 # the workflow points this at the feed branch checkout; run by hand, it writes ./versions.json
 OUTPUT_PATH = Path(os.environ.get("VERSIONS_JSON") or "versions.json")
+POM_PATH = Path(os.environ.get("MAIN_POM") or "src/pom.xml")
 
 SCHEMA_VERSION = 1
 SOURCE_NOTE = (
@@ -69,6 +75,7 @@ MAX_NOTE = 500
 COORDINATION_WINDOW = timedelta(hours=24)
 RECENT_DAYS = 365
 MAX_ADVISORY_PAGES = 3
+MAX_TAG_PAGES = 2
 
 MAX_SERIES = 100
 MAX_RECENT_PER_SERIES = 50
@@ -98,6 +105,7 @@ CVE_FIND_RE = re.compile(r"CVE-[0-9]{4}-[0-9]{4,7}")
 RANGE_RE = re.compile(r"[0-9A-Za-z.<>=,~^ +\-]{1,200}")
 RANGE_CLAUSE_RE = re.compile(r"\s*(?:<=|>=|<|>|=|~|\^)?\s*[0-9][0-9A-Za-z.+\-]*\s*")
 HASH_RE = re.compile(r"[0-9a-fA-F]{7,64}")
+MAIN_VERSION_RE = re.compile(r"([0-9]+)\.([0-9]+)\.([0-9]+)(?:-SNAPSHOT)?")
 TIMESTAMP_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
 TIMESTAMP_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 POST_NAME_RE = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})-([a-z0-9-]+)\.md")
@@ -353,6 +361,52 @@ def parse_release(raw):
         published_at=published_at,
         url=RELEASE_URL_BASE + tag,
     )
+
+
+def previous_release_dates(previous_entries):
+    """version -> published_at for the recent releases and each series' latest
+    release in the previous feed."""
+    dates = {}
+    for entry in previous_entries if isinstance(previous_entries, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        recent = entry.get("recent_releases")
+        pairs = [(entry.get("latest_version"), entry.get("published_at"))]
+        pairs += [(i.get("version"), i.get("published_at")) for i in recent if isinstance(i, dict)] if isinstance(recent, list) else []
+        for version, stamp in pairs:
+            if isinstance(version, str) and isinstance(stamp, str) and TIMESTAMP_RE.fullmatch(stamp):
+                dates[version] = stamp
+    return dates
+
+
+def add_tagged_versions(releases, tags, previous_entries, commit_date, log=print):
+    """Add the newest tagged version of each series when GitHub has no release
+    record for it yet, dated by its commit. The feed remembers that date, so the
+    request is made once. A tag older than its series' newest, or in a series
+    that never had a release record, is ignored and costs nothing.
+    `tags` is [(name, sha)]; `commit_date(sha)` returns a timestamp or None."""
+    seen = previous_release_dates(previous_entries)
+    have = {r.version for r in releases}
+    known = {r.series for r in releases}
+    newest = {}
+    for name, sha in tags:
+        key = tuple(int(g) for g in RELEASE_TAG_RE.fullmatch(name).groups())
+        if (key[:2] in known or key[:2] > max(known, default=(0, 0))) and key > newest.get(key[:2], ((), "", ""))[0]:
+            newest[key[:2]] = (key, name, sha)
+
+    result = list(releases)
+    for key, name, sha in newest.values():
+        version = ".".join(map(str, key))
+        if version in have:
+            continue
+        stamp = seen.get(version) or commit_date(sha)
+        try:
+            checked_timestamp(stamp, f"tag {version}")
+        except FeedError as error:
+            warning(log, f"tag {version} skipped: {error}")
+            continue
+        result.append(Release(version, key[0], key[1], key[2], parse_timestamp(stamp), stamp, RELEASE_URL_BASE + name))
+    return result
 
 
 def cluster_releases(releases):
@@ -692,11 +746,40 @@ def build_series_entries(releases, blog_lookup, previous_entries, now, log=print
     return entries
 
 
-def build_feed(releases, raw_advisories, blog_lookup, previous, now, log=print):
+def main_entry(version):
+    """The "main" element for the version of the development branch, or None if
+    that is not a release-style version such as 3.1.0-SNAPSHOT."""
+    match = MAIN_VERSION_RE.fullmatch(version) if isinstance(version, str) else None
+    if not match:
+        return None
+    return {"series": f"{int(match[1])}.{int(match[2])}.x", "version": version}
+
+
+def read_main(log=print):
+    """The version of the development branch, from the pom in the checkout: the
+    <revision> property, or the project <version> while the pom still writes it
+    literally. None (with a warning) when it cannot be read."""
+    try:
+        if POM_PATH.stat().st_size > MAX_API_BYTES:
+            raise OSError("too large")
+        text = POM_PATH.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        warning(log, "the pom of the main branch is unreadable")
+        return None
+    found = re.search(r"<revision>([^<]*)</revision>", text) or re.search(
+        r"<artifactId>geoserver</artifactId>\s*<version>([^<]*)</version>", text
+    )
+    entry = main_entry(found.group(1).strip() if found else None)
+    if entry is None:
+        warning(log, "no usable version in the pom of the main branch")
+    return entry
+
+
+def build_feed(releases, raw_advisories, blog_lookup, previous, now, log=print, main=None):
     """previous is the prior feed (or None). `releases` or `raw_advisories` may be
     None when GitHub's response could not be read: the previously published
-    section is kept. `generated` only moves when the content changes, so an
-    unchanged feed produces no commit."""
+    section is kept, and so is the "main" element when `main` is None. `generated`
+    only moves when the content changes, so an unchanged feed produces no commit."""
     if not isinstance(previous, dict):
         previous = None
     stamp = now.strftime(TIMESTAMP_FORMAT)
@@ -721,10 +804,15 @@ def build_feed(releases, raw_advisories, blog_lookup, previous, now, log=print):
     else:
         advisories = transform_advisories(raw_advisories, stamp, log)
 
+    if main is None and previous:
+        previous_main = previous.get("main")
+        main = main_entry(previous_main.get("version")) if isinstance(previous_main, dict) else None
+
     feed = {
         "source_note": SOURCE_NOTE,
         "schema_version": SCHEMA_VERSION,
         "generated": None,
+        **({"main": main} if main else {}),
         "series": series,
         "advisories": advisories,
     }
@@ -825,6 +913,32 @@ def fetch_json_list(url_for_page, pages, log, what):
 def fetch_releases(log=print):
     raw = fetch_json_list(lambda page: GITHUB_RELEASES, 1, log, "release")
     return None if raw is None else parse_releases(raw, log)
+
+
+def fetch_tags(log=print):
+    """(name, commit sha) of each proper-release tag; empty if the list cannot be read."""
+    raw = fetch_json_list(lambda page: f"{GITHUB_TAGS}&page={page}", MAX_TAG_PAGES, log, "tag")
+    tags = []
+    for item in raw or []:
+        name = item.get("name") if isinstance(item, dict) else None
+        commit = item.get("commit") if isinstance(item, dict) else None
+        sha = commit.get("sha") if isinstance(commit, dict) else None
+        if isinstance(name, str) and RELEASE_TAG_RE.fullmatch(name) and isinstance(sha, str) and HASH_RE.fullmatch(sha):
+            tags.append((name, sha))
+    return tags
+
+
+def commit_date(sha, log=print):
+    """The commit time of a tagged commit, or None; a failed lookup leaves that
+    version for the next run. A rate limit still fails the run."""
+    try:
+        data = parse_api_json(http_get(GITHUB_COMMIT + sha, "application/vnd.github+json"))
+    except (FeedError, OSError, urllib.error.URLError, ValueError) as error:
+        warning(log, f"commit {sha[:7]} lookup failed ({type(error).__name__})")
+        return None
+    commit = data.get("commit") if isinstance(data, dict) else None
+    committer = commit.get("committer") if isinstance(commit, dict) else None
+    return committer.get("date") if isinstance(committer, dict) else None
 
 
 def fetch_raw_advisories(log=print):
@@ -946,8 +1060,14 @@ def emit(message):
 def main():
     now = datetime.now(timezone.utc)
     try:
+        previous = load_previous()
+        releases = fetch_releases(emit)
+        if releases is not None:
+            releases = add_tagged_versions(
+                releases, fetch_tags(emit), (previous or {}).get("series"), lambda sha: commit_date(sha, emit), emit
+            )
         feed = build_feed(
-            fetch_releases(emit), fetch_raw_advisories(emit), BlogLookup(now, emit), load_previous(), now, emit
+            releases, fetch_raw_advisories(emit), BlogLookup(now, emit), previous, now, emit, main=read_main(emit)
         )
         text = serialize(feed, emit)
     except FeedError as error:

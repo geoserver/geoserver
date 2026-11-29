@@ -27,7 +27,7 @@ jobs:
   generate:
     # forks have their own copy of this file but no feed branch to publish
     if: github.repository == 'geoserver/geoserver'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       # the module reads updates-checker-v1 for good, so only main may write to it; a branch that changes the
       # generator (a new schema, say) must publish somewhere else
@@ -37,9 +37,13 @@ jobs:
           echo "::error title=Wrong feed branch::This run is on '${GITHUB_REF_NAME}', not main, but FEED_BRANCH is still the live feed, updates-checker-v1. Set FEED_BRANCH in .github/workflows/updates-checker.yml to another branch (for example updates-checker-v2), create that branch, and run again."
           exit 1
 
+      # the generator also reads the version of main from src/pom.xml
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: .github/workflows/updates-checker
+          sparse-checkout: |
+            /.github/workflows/updates-checker/
+            /src/pom.xml
+          sparse-checkout-cone-mode: false
           fetch-depth: 1
           persist-credentials: false
 
@@ -71,9 +75,51 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  publish:
+  # Decides whether there is anything to publish, so that the publish job below is skipped (and shown as skipped)
+  # on the many runs where the feed is unchanged.
+  changes:
     needs: generate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
+    outputs:
+      changed: ${{ steps.compare.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.FEED_BRANCH }}
+          path: feed
+          sparse-checkout: versions.json
+          sparse-checkout-cone-mode: false
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: versions-json
+          path: incoming
+
+      - name: Compare with the published feed
+        id: compare
+        run: |
+          if cmp -s feed/versions.json incoming/versions.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "### No change: publish skipped" >> "$GITHUB_STEP_SUMMARY"
+            echo "The generated versions.json is identical to the one on \`$FEED_BRANCH\`." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            summary() { jq -r '.series[] | "\(.series) \(.phase) \(.latest_version)"' "$1"; }
+            {
+              echo "### versions.json changed: publishing"
+              echo '```diff'
+              diff <(summary feed/versions.json) <(summary incoming/versions.json) || true
+              echo '```'
+              echo "Other changes (advisories, flags) are in the commit pushed to \`$FEED_BRANCH\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  publish:
+    needs: [generate, changes]
+    if: needs.changes.outputs.changed == 'true'
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
     steps:
@@ -100,25 +146,19 @@ jobs:
       - name: Validate the artifact again before publishing
         run: python3 "$TOOLS/scripts/validate_feed.py" incoming/versions.json
 
-      - name: Commit versions.json if changed
-        id: commit
+      # the changes job has already found a difference, and runs are serialised by the concurrency group, so
+      # there is always something to commit: if there is not, git commit fails and the run shows it
+      - name: Commit versions.json
         working-directory: feed
         run: |
           cp ../incoming/versions.json versions.json
-          if git diff --quiet -- versions.json; then
-            echo "No change in versions.json, nothing to commit."
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add versions.json
           git commit -m "Update versions.json [automated]"
           git push origin "HEAD:$FEED_BRANCH"
-          echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Purge jsDelivr cache
-        if: steps.commit.outputs.changed == 'true'
         run: |
           # jsDelivr does not notice a new commit by itself, so a client could keep receiving a stale feed for hours
           url="https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${FEED_BRANCH}/versions.json"

@@ -98,12 +98,12 @@
     <gt.version>35-SNAPSHOT</gt.version>
     <gwc.version>2.0-SNAPSHOT</gwc.version>
     <!-- -8<- [start:bom-versions] -->
-    <spring.version>7.0.10</spring.version>
-    <spring.security.version>7.1.2</spring.security.version>
+    <spring.version>7.1.0</spring.version>
+    <spring.security.version>7.2.0</spring.security.version>
     <!-- -8<- [end:bom-versions] -->
     <spring.security.oauth2.version>2.5.2.RELEASE</spring.security.oauth2.version>
-    <spring.ldap.version>4.1.2</spring.ldap.version>
-    <spring-integration.version>7.1.2</spring-integration.version>
+    <spring.ldap.version>4.2.0</spring.ldap.version>
+    <spring-integration.version>7.2.0</spring-integration.version>
     <wicket.version>10.12.0</wicket.version>
     <!-- WicketStuff provides additional components and extensions for the Wicket framework,
     such as select2 integration, which is used in GeoServer's admin interface.

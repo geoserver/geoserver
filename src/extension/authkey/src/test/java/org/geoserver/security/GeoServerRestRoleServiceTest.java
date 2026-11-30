@@ -10,7 +10,9 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.google.common.util.concurrent.ExecutionError;
@@ -22,16 +24,18 @@ import org.geoserver.test.GeoServerSystemTestSupport;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 /** @author Alessio Fabiani, GeoSolutions S.A.S. */
 public class GeoServerRestRoleServiceTest extends GeoServerSystemTestSupport {
 
     public static final String uri = "http://rest.geoserver.org";
 
-    private RestTemplate template;
+    private RestClient client;
 
     private MockRestServiceServer mockServer;
 
@@ -43,8 +47,9 @@ public class GeoServerRestRoleServiceTest extends GeoServerSystemTestSupport {
         System.setProperty("test_role_service_base_url", "http://example.com/rest");
         System.setProperty("test_role_service_auth_api_key", "letmein");
 
-        template = new RestTemplate();
-        mockServer = MockRestServiceServer.createServer(template);
+        RestClient.Builder builder = RestClient.builder();
+        mockServer = MockRestServiceServer.bindTo(builder).build();
+        client = builder.build();
 
         mockServer
                 .expect(requestTo(uri + "/api/roles"))
@@ -99,7 +104,7 @@ public class GeoServerRestRoleServiceTest extends GeoServerSystemTestSupport {
         roleServiceconfig.setBaseUrl(uri);
 
         GeoServerRestRoleService roleService = new GeoServerRestRoleService(roleServiceconfig);
-        roleService.setRestTemplate(template);
+        roleService.setRestClient(client);
 
         final SortedSet<GeoServerRole> roles = roleService.getRoles();
         final GeoServerRole adminRole = roleService.getAdminRole();
@@ -137,12 +142,37 @@ public class GeoServerRestRoleServiceTest extends GeoServerSystemTestSupport {
         roleServiceconfig.setBaseUrl(uri);
 
         GeoServerRestRoleService roleService = new GeoServerRestRoleService(roleServiceconfig);
-        roleService.setRestTemplate(template);
+        roleService.setRestClient(client);
 
         roleService.getRoles();
         roleService.getAdminRole();
         roleService.getRolesForUser("test");
         Thread.sleep((long) (EXPIRATION * 1.5));
         assertThrows(ExecutionError.class, () -> roleService.getRolesForUser("test@geoserver.org"));
+    }
+
+    @Test
+    public void testStatusHandlingAndCache() throws IOException {
+        mockServer.reset();
+        mockServer
+                .expect(requestTo(uri + "/api/roles"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
+        mockServer
+                .expect(requestTo(uri + "/api/roles"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withStatus(HttpStatus.CREATED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"groups\": [\"test\"]}"));
+
+        GeoServerRestRoleServiceConfig config = new GeoServerRestRoleServiceConfig();
+        config.setBaseUrl(uri);
+        GeoServerRestRoleService roleService = new GeoServerRestRoleService(config);
+        roleService.setRestClient(client);
+
+        assertTrue(roleService.getRoles().isEmpty());
+        assertEquals(1, roleService.getRoles().size());
+        assertEquals(1, roleService.getRoles().size());
+        mockServer.verify();
     }
 }

@@ -72,7 +72,7 @@ The parameters include:
 
 * ``[]``—Denote optional parameters
 * ``uriPattern``—The :ref:`ant pattern <security_service_ant_patterns>` that matches a set of request URIs 
-* ``method``—HTTP request method, one of ``GET``, ``POST``, ``PUT``, ``POST``, ``DELETE``, or ``HEAD``
+* ``method``—HTTP request method, one of ``GET``, ``POST``, ``PUT``, ``DELETE``, ``HEAD``, or ``OPTIONS``
 * ``role``—Name of a predefined role. The wildcard ``*`` is used to indicate all users, including anonymous users.
 
 .. note:: 

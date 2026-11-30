@@ -22,10 +22,10 @@ import org.geoserver.test.GeoServerSystemTestSupport;
 import org.junit.Test;
 
 /**
- * Verifies that, with the OIDC community module installed, authentication filters created by the removed OAuth2/OIDC
- * community plugins (OpenID Connect / Azure AD, Keycloak, Google, GitHub, GeoNode) found in an old data directory are
- * recognized precisely (alias + originating plugin), disabled, removed from the filter chains non-destructively, and do
- * not prevent GeoServer from starting.
+ * Verifies that, with the OIDC extension installed, authentication filters created by the removed OAuth2/OIDC community
+ * plugins (OpenID Connect / Azure AD, Keycloak, Google, GitHub, GeoNode) found in an old data directory are recognized
+ * precisely (alias + originating plugin), disabled, removed from the filter chains non-destructively, and do not
+ * prevent GeoServer from starting.
  */
 public class LegacyOAuth2MigrationTest extends GeoServerSystemTestSupport {
 

@@ -30724,7 +30724,7 @@
 <tr>
 <td>MosaicCRS</td>
 <td>Optional</td>
-<td>The "native" CRS of the mosaic, that is, the one in which footprints are collected. Useful when dealing with granules in multiple CRSs (see tutorial)</td>
+<td>The "native" CRS of the mosaic, that is, the one in which footprints are collected. Useful when dealing with granules in multiple CRSs (see tutorial). The granule index can use a different CRS, for example a pre-existing database table in EPSG:4326 serving a UTM mosaic: footprints are reprojected to the mosaic CRS when read, and back to the index CRS when harvesting. It is to be noted that spatial filters without an explicit CRS (e.g. a CQL_FILTER geometry) are <strong>interpreted in the mosaic CRS</strong>, not in the index one.</td>
 </tr>
 <tr>
 <td>AdditionalDomainAttributes</td>

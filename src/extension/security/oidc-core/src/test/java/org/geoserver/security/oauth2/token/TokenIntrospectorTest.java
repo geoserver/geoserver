@@ -15,11 +15,29 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.fail;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.web.client.HttpClientErrorException;
 
 /** Tests for {@link TokenIntrospector}. */
 public class TokenIntrospectorTest {
@@ -187,6 +205,37 @@ public class TokenIntrospectorTest {
     }
 
     @Test
+    public void testIntrospectTokenEncodesFormData() {
+        wireMockServer.stubFor(post(urlEqualTo("/introspect"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                        .withBody("{\"active\": true}")));
+
+        TokenIntrospector introspector = new TokenIntrospector(introspectionUrl, "client", "secret");
+
+        introspector.introspectToken("token+with&symbols");
+
+        wireMockServer.verify(postRequestedFor(urlEqualTo("/introspect"))
+                .withRequestBody(containing("token=token%2Bwith%26symbols")));
+    }
+
+    @Test
+    public void testIntrospectTokenPropagatesHttpError() {
+        wireMockServer.stubFor(
+                post(urlEqualTo("/introspect")).willReturn(aResponse().withStatus(401)));
+
+        TokenIntrospector introspector = new TokenIntrospector(introspectionUrl, "client", "secret");
+
+        try {
+            introspector.introspectToken("invalid-token");
+            fail("Expected HttpClientErrorException for an HTTP error response");
+        } catch (HttpClientErrorException e) {
+            assertEquals(HttpStatus.UNAUTHORIZED, e.getStatusCode());
+        }
+    }
+
+    @Test
     public void testIntrospectTokenInactiveToken() {
         wireMockServer.stubFor(post(urlEqualTo("/introspect"))
                 .willReturn(aResponse()
@@ -239,5 +288,115 @@ public class TokenIntrospectorTest {
         assertEquals("bearer", result.get("token_type"));
         assertEquals("read write dolphin", result.get("scope"));
         assertEquals("https://server.example.com/", result.get("iss"));
+    }
+
+    // Requests with opaque bearer tokens call the introspection endpoint concurrently and must not wait for one another
+    @Test
+    public void testConcurrentIntrospection() throws Exception {
+        // The default HttpComponentsClientHttpRequestFactory builds a client with a pool of 5 connections per host and
+        // waits for 3 minutes. Since GeoServer builds one TokenIntrospector per filter configuration, and does not
+        // cache introspection results, in resource server mode with opaque tokens, the identity provider will be called
+        // at most by 5 concurrent requests. This validates that we are not using the default Apache HttpClient 5
+        // connection pool that would block the 6th request until one of the first 5 completes. The test uses a custom
+        // introspection endpoint that holds each request until the expected number of requests is open at the same
+        // time, and records the maximum number of concurrent requests.
+        int concurrentCalls = 10;
+        HoldingIntrospectionServer server = new HoldingIntrospectionServer(concurrentCalls);
+        try {
+            TokenIntrospector introspector = new TokenIntrospector(server.url(), "client", "secret");
+            introspectConcurrently(introspector, concurrentCalls);
+        } finally {
+            server.stop();
+        }
+
+        assertEquals("introspection calls open at the same time", concurrentCalls, server.maxOpenRequests());
+    }
+
+    private static void introspectConcurrently(TokenIntrospector introspector, int callCount) throws Exception {
+        Callable<Map<String, Object>> call = () -> introspector.introspectToken("token");
+        List<Callable<Map<String, Object>>> calls = Collections.nCopies(callCount, call);
+        ExecutorService clients = Executors.newFixedThreadPool(callCount);
+        try {
+            List<Future<Map<String, Object>>> responses = clients.invokeAll(calls, 30, TimeUnit.SECONDS);
+            for (Future<Map<String, Object>> response : responses) {
+                Map<String, Object> introspection = response.get();
+                assertEquals(true, introspection.get("active"));
+            }
+        } finally {
+            clients.shutdownNow();
+        }
+    }
+
+    /**
+     * Introspection endpoint that holds each request until the expected number of requests is open at the same time. If
+     * the client never opens that many, the server releases the held requests after a timeout. The server records the
+     * highest number of requests open at once.
+     */
+    private static class HoldingIntrospectionServer {
+
+        private static final long HOLD_SECONDS = 5;
+
+        private final CountDownLatch expectedRequestsOpen;
+        private final AtomicInteger openRequests = new AtomicInteger();
+        private final AtomicInteger maxOpenRequests = new AtomicInteger();
+        private final ExecutorService handlers = Executors.newCachedThreadPool();
+        private final HttpServer server;
+
+        HoldingIntrospectionServer(int expectedRequests) throws IOException {
+            expectedRequestsOpen = new CountDownLatch(expectedRequests);
+            server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+            server.createContext("/introspect", this::handle);
+            server.setExecutor(handlers);
+            server.start();
+        }
+
+        String url() {
+            int port = server.getAddress().getPort();
+            return "http://localhost:" + port + "/introspect";
+        }
+
+        int maxOpenRequests() {
+            return maxOpenRequests.get();
+        }
+
+        void stop() {
+            server.stop(0);
+            handlers.shutdownNow();
+        }
+
+        private void handle(HttpExchange exchange) throws IOException {
+            discardRequestBody(exchange);
+            holdUntilExpectedRequestsAreOpen();
+            respondActive(exchange);
+        }
+
+        private static void discardRequestBody(HttpExchange exchange) throws IOException {
+            try (InputStream body = exchange.getRequestBody()) {
+                body.transferTo(OutputStream.nullOutputStream());
+            }
+        }
+
+        // The count drops before the response is sent: the client cannot reuse the connection while it is counted
+        private void holdUntilExpectedRequestsAreOpen() {
+            int open = openRequests.incrementAndGet();
+            maxOpenRequests.accumulateAndGet(open, Math::max);
+            expectedRequestsOpen.countDown();
+            try {
+                expectedRequestsOpen.await(HOLD_SECONDS, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                openRequests.decrementAndGet();
+            }
+        }
+
+        private static void respondActive(HttpExchange exchange) throws IOException {
+            byte[] body = "{\"active\": true}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", MediaType.APPLICATION_JSON_VALUE);
+            exchange.sendResponseHeaders(200, body.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        }
     }
 }

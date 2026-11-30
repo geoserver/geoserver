@@ -7,19 +7,18 @@ package org.geoserver.security.oauth2.token;
 import java.util.Map;
 import java.util.Objects;
 import org.geotools.util.Base64;
-import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 /** Runs the OAuth2 Token Introspection endpoint (RFC 7662) against an access token. */
 public class TokenIntrospector {
 
     private final String introspectionEndpointUrl;
-    private final RestTemplate restTemplate;
+    private final RestClient restClient;
     private final String clientId;
     private final String clientSecret;
     private final boolean clientSecretPost;
@@ -36,7 +35,10 @@ public class TokenIntrospector {
     public TokenIntrospector(
             String introspectionEndpointUrl, String clientId, String clientSecret, boolean clientSecretPost) {
         this.introspectionEndpointUrl = introspectionEndpointUrl;
-        this.restTemplate = new RestTemplate();
+        // RestClient.create() picks Apache HttpClient when present, which defaults to 5 connections per host
+        this.restClient = RestClient.builder()
+                .requestFactory(new SimpleClientHttpRequestFactory())
+                .build();
         this.clientId = clientId;
         this.clientSecret = clientSecret;
         this.clientSecretPost = clientSecretPost;
@@ -70,8 +72,12 @@ public class TokenIntrospector {
             headers.add(HttpHeaders.AUTHORIZATION, "Basic " + basic);
         }
 
-        return restTemplate
-                .exchange(introspectionEndpointUrl, HttpMethod.POST, new HttpEntity<>(formData, headers), Map.class)
-                .getBody();
+        return restClient
+                .post()
+                .uri(introspectionEndpointUrl)
+                .headers(requestHeaders -> requestHeaders.addAll(headers))
+                .body(formData)
+                .retrieve()
+                .body(Map.class);
     }
 }

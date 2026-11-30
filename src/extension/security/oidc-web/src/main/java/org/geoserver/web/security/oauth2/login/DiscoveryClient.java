@@ -11,7 +11,8 @@ import java.util.stream.Collectors;
 import org.geoserver.ows.util.ResponseUtils;
 import org.geoserver.security.oauth2.config.GeoServerOAuth2LoginFilterConfig;
 import org.geotools.util.SuppressFBWarnings;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.web.client.RestClient;
 
 /** Client for auto-configuration of */
 public class DiscoveryClient {
@@ -24,17 +25,20 @@ public class DiscoveryClient {
     private static final String JWK_SET_URI_ATTR_NAME = "jwks_uri";
     private static final String SCOPES_SUPPORTED = "scopes_supported";
 
-    private final RestTemplate restTemplate;
+    private final RestClient restClient;
     private String location;
 
     public DiscoveryClient(String location) {
         setLocation(location);
-        this.restTemplate = new RestTemplate();
+        // RestClient.create() picks Apache HttpClient when present, which defaults to 5 connections per host
+        this.restClient = RestClient.builder()
+                .requestFactory(new SimpleClientHttpRequestFactory())
+                .build();
     }
 
-    public DiscoveryClient(String location, RestTemplate restTemplate) {
+    public DiscoveryClient(String location, RestClient restClient) {
         setLocation(location);
-        this.restTemplate = restTemplate;
+        this.restClient = restClient;
     }
 
     private void setLocation(String location) {
@@ -46,7 +50,7 @@ public class DiscoveryClient {
 
     @SuppressFBWarnings("NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE")
     public void autofill(GeoServerOAuth2LoginFilterConfig conf) {
-        Map response = restTemplate.getForObject(this.location, Map.class);
+        Map response = restClient.get().uri(this.location).retrieve().body(Map.class);
         Optional.ofNullable(response.get(AUTHORIZATION_ENDPOINT_ATTR_NAME))
                 .ifPresent(uri -> conf.setOidcAuthorizationUri((String) uri));
         Optional.ofNullable(response.get(TOKEN_ENDPOINT_ATTR_NAME))

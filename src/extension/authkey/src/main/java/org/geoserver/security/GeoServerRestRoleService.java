@@ -36,12 +36,10 @@ import org.geoserver.security.config.SecurityNamedServiceConfig;
 import org.geoserver.security.event.RoleLoadedListener;
 import org.geoserver.security.impl.AbstractGeoServerSecurityService;
 import org.geoserver.security.impl.GeoServerRole;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.client.ClientHttpRequest;
 import org.springframework.http.client.ClientHttpRequestFactory;
-import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 /** @author Alessio Fabiani, GeoSolutions S.A.S. */
 public class GeoServerRestRoleService extends AbstractGeoServerSecurityService implements GeoServerRoleService {
@@ -82,7 +80,7 @@ public class GeoServerRestRoleService extends AbstractGeoServerSecurityService i
      */
     static final int READ_TIMEOUT = 30000;
 
-    private RestTemplate restTemplate;
+    private RestClient restClient;
 
     private static String rolePrefix = "ROLE_";
 
@@ -430,22 +428,20 @@ public class GeoServerRestRoleService extends AbstractGeoServerSecurityService i
         return getRoles().size();
     }
 
-    /** @return the restTemplate */
-    public RestTemplate getRestTemplate() {
-        if (restTemplate == null) {
-            restTemplate = restTemplate();
+    /** @return the REST client */
+    public RestClient getRestClient() {
+        if (restClient == null) {
+            restClient = RestClient.builder()
+                    .requestFactory(clientHttpRequestFactory())
+                    .build();
         }
 
-        return restTemplate;
+        return restClient;
     }
 
-    /** @param restTemplate the restTemplate to set */
-    public void setRestTemplate(RestTemplate restTemplate) {
-        this.restTemplate = restTemplate;
-    }
-
-    private RestTemplate restTemplate() {
-        return new RestTemplate(clientHttpRequestFactory());
+    /** @param restClient the REST client to set */
+    public void setRestClient(RestClient restClient) {
+        this.restClient = restClient;
     }
 
     private ClientHttpRequestFactory clientHttpRequestFactory() {
@@ -485,15 +481,13 @@ public class GeoServerRestRoleService extends AbstractGeoServerSecurityService i
 
                         URL url = baseURI.resolve(roleRESTEndpoint).toURL();
 
-                        ClientHttpRequest req =
-                                getRestTemplate().getRequestFactory().createRequest(url.toURI(), HttpMethod.GET);
-
+                        RestClient.RequestHeadersSpec<?> request =
+                                getRestClient().get().uri(url.toURI());
                         if (authApiKey != null) {
-                            req.getHeaders().add("Authorization", "ApiKey " + authApiKey);
+                            request = request.header("Authorization", "ApiKey " + authApiKey);
                         }
-                        try (ClientHttpResponse res = req.execute()) {
+                        return request.exchange((req, res) -> {
                             int status = res.getStatusCode().value();
-
                             switch (status) {
                                 case 200:
                                 case 201:
@@ -501,13 +495,14 @@ public class GeoServerRestRoleService extends AbstractGeoServerSecurityService i
                                         StringBuilder sb = new StringBuilder();
                                         String line;
                                         while ((line = br.readLine()) != null) {
-                                            sb.append(line + "\n");
+                                            sb.append(line).append("\n");
                                         }
                                         return sb.toString();
                                     }
                             }
-                        }
-                    } catch (URISyntaxException | IOException ex) {
+                            return null;
+                        });
+                    } catch (URISyntaxException | IOException | RestClientException ex) {
                         Logger.getLogger(getClass().getName()).log(Level.FINEST, null, ex);
                     }
 

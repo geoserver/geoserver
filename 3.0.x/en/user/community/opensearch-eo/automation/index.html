@@ -30454,7 +30454,7 @@
 <p>In this case the following approach should is recommended:</p>
 <ul>
 <li>Create a collection via the REST API, using the ZIP file POST upload</li>
-<li>Create at least one product in the collection in the REST API, using the ZIP file POST upload and providing a full <code>granules.json</code> content with all the granules of said product</li>
+<li>Create at least one product in the collection in the REST API, using the ZIP file POST upload and providing a full <code>granules.json</code> content with all the granules of said product. If the layer is going to use <code>heterogeneousCRS</code>, the product JSON <strong>must</strong> also contain the <code>crs</code> attribute with the CRS of its granules (e.g., <code>"crs": "EPSG:32632"</code>). Granules of products without it are displayed only if they are in the layer <code>mosaicCRS</code>, the others are skipped. The layer creation logs a warning when it finds granules of products without <code>crs</code></li>
 <li>Post a layer publishing description file to <code>/oseo/collection/{COLLECTION}/layers</code> to have the module setup a set of mosaic configuration files, store, layer with eventual coverage view and style</li>
 </ul>
 <p>A collection can have multiple layers:</p>
@@ -30502,7 +30502,7 @@
 </tr>
 <tr>
 <td>mosaicCRS</td>
-<td>The identifier of the CRS used by the mosaic (must match the granules table one)</td>
+<td>The identifier of the CRS used by the mosaic, which is also the native CRS of the published layer. Defaults to <code>EPSG:4326</code>. Unless <code>heterogeneousCRS</code> is true, all granules <strong>must</strong> be in this CRS. Any value other than <code>EPSG:4326</code> sets up the mosaic in heterogeneous CRS mode, so that granules are read on their own grid rather than on one derived from the <code>EPSG:4326</code> footprints, while products still need no <code>crs</code> attribute</td>
 </tr>
 <tr>
 <td>defaultLayer</td>

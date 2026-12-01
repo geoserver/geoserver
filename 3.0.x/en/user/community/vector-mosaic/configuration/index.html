@@ -26357,6 +26357,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#sorting-and-paging" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sorting and paging
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#common-parameters" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -30245,6 +30256,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#sorting-and-paging" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sorting and paging
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#common-parameters" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -30354,8 +30376,45 @@
 <td><code>commonParameters</code></td>
 <td>This optional parameter can serve to specify common parameters required by the Vector Mosaic store to handle the underlying vector granules, like property collector configuration and shared delegate parameters store configurations, see also the vectorMosaic REST API.</td>
 </tr>
+<tr>
+<td><code>rejectFullScanSort</code></td>
+<td>This optional parameter, off by default, makes the store reject the sorts that read every granule. See <a href="#sorting-and-paging">Sorting and paging</a>.</td>
+</tr>
 </tbody>
 </table>
+<h2 id="sorting-and-paging">Sorting and paging<a class="headerlink" href="#sorting-and-paging" title="Permanent link">&para;</a></h2>
+<p>The Vector Mosaic store sorts the index first, then opens the granules in that order. For most sorts it stops once the page is full. Each kind of sort opens a different number of granules:</p>
+<table>
+<thead>
+<tr>
+<th><strong>Sort</strong></th>
+<th><strong>Granules opened</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No sort, or paging without a sort</td>
+<td>Just enough to fill a page.</td>
+</tr>
+<tr>
+<td>Index attributes only</td>
+<td>Just enough to fill a page: the index store sorts the granules.</td>
+</tr>
+<tr>
+<td>Index attributes, then granule attributes</td>
+<td>Every granule that shares the index values of the features on the page, plus one more to find where those granules end.</td>
+</tr>
+<tr>
+<td>A granule attribute first</td>
+<td>Every granule in the mosaic. Large pages are sorted on the local disk.</td>
+</tr>
+</tbody>
+</table>
+<p>A sort that starts with a granule attribute reads every granule, and on a large mosaic that can take hours. When <code>rejectFullScanSort</code> is checked, the store answers such a request with an error instead. This breaks WFS compliance, since WFS lets a client sort on any attribute, but keeps the server stable.</p>
+<p>The option checks only the first sort attribute. An index attribute with few distinct values passes the check. Many granules share each of its values, so a sort on it still reads most of the mosaic.</p>
+<p>For example, with a <code>satellite</code> index attribute that has three values, <code>sortBy=satellite,time</code> reads about a third of the granules to return the first page. A sort on an attribute with the same value on every granule reads them all.</p>
+<p>Consistent paging needs the index store to return the granules in the same order on every request. When the index is a database table, give it a primary key: the store then adds the key to the index sort, and granules with the same index values keep their order from one request to the next.</p>
+<p>Without a primary key, the database can return the rows in another order, for example after an update or a PostgreSQL <code>VACUUM FULL</code>, and a page can repeat or skip features.</p>
 <h2 id="common-parameters">Common Parameters<a class="headerlink" href="#common-parameters" title="Permanent link">&para;</a></h2>
 <p>The commonParameters field provides a mechanism for passing shared configuration values that apply to the granule ingestion process regardless of the specific source dataset. These parameters are especially important when ingesting DGGS-based data or formats that require additional context (e.g., GeoParquet).</p>
 <p>commonParameters are encoded as a flat property-file string, following the same conventions as Java Properties: Key-value pairs separated by newline (\n) Keys and values are simple strings: key=value</p>

@@ -20,6 +20,28 @@ When the extension has been installed, `Vector Mosaic Data Store` will be an opt
 | `connectionParameterKey` | The delegate store has a mandatory field called "params". Params can either be a URI pointing at the granule resource location or it can be a configuration string in .properties format. (See [Java Properties file](https://en.wikipedia.org/wiki/.properties) for more details about the format) In the latter case this optional parameter specifies which key points at the location of the granule. Accepted values are "file" and "url". |
 | `preferredDataStoreSPI` | This optional parameter can serve as an optimization to speed up the lookup of granule data stores. Instead of attempting to use the mandatory delegate params field (See [delegate requirements](delegate.md) for more details about delegate store requirements.) to look up supported data store types, the Vector Mosaic data store will use the data store SPI specified in this field to identify the correct type. |
 | `commonParameters` | This optional parameter can serve to specify common parameters required by the Vector Mosaic store to handle the underlying vector granules, like property collector configuration and shared delegate parameters store configurations, see also the vectorMosaic REST API. |
+| `rejectFullScanSort` | This optional parameter, off by default, makes the store reject the sorts that read every granule. See [Sorting and paging](#sorting-and-paging). |
+
+## Sorting and paging
+
+The Vector Mosaic store sorts the index first, then opens the granules in that order. For most sorts it stops once the page is full. Each kind of sort opens a different number of granules:
+
+| **Sort** | **Granules opened** |
+|----|----|
+| No sort, or paging without a sort | Just enough to fill a page. |
+| Index attributes only | Just enough to fill a page: the index store sorts the granules. |
+| Index attributes, then granule attributes | Every granule that shares the index values of the features on the page, plus one more to find where those granules end. |
+| A granule attribute first | Every granule in the mosaic. Large pages are sorted on the local disk. |
+
+A sort that starts with a granule attribute reads every granule, and on a large mosaic that can take hours. When `rejectFullScanSort` is checked, the store answers such a request with an error instead. This breaks WFS compliance, since WFS lets a client sort on any attribute, but keeps the server stable.
+
+The option checks only the first sort attribute. An index attribute with few distinct values passes the check. Many granules share each of its values, so a sort on it still reads most of the mosaic.
+
+For example, with a `satellite` index attribute that has three values, `sortBy=satellite,time` reads about a third of the granules to return the first page. A sort on an attribute with the same value on every granule reads them all.
+
+Consistent paging needs the index store to return the granules in the same order on every request. When the index is a database table, give it a primary key: the store then adds the key to the index sort, and granules with the same index values keep their order from one request to the next.
+
+Without a primary key, the database can return the rows in another order, for example after an update or a PostgreSQL `VACUUM FULL`, and a page can repeat or skip features.
 
 ## Common Parameters
 

@@ -1741,6 +1741,28 @@ public class ExecuteTest extends WPSTestSupport {
         manager.setHeartbeatDelay(expirationTimeout / 4);
     }
 
+    /** A status request for an unknown execution is a client error on the executionId parameter */
+    @Test
+    public void testGetExecutionStatusUnknownId() throws Exception {
+        Document dom = getAsDOM("wps?service=WPS&version=1.0.0&request=GetExecutionStatus&executionId=unknown");
+        checkOws11Exception(dom, ServiceException.INVALID_PARAMETER_VALUE, "executionId");
+    }
+
+    /** A result request for an unknown execution is a client error */
+    @Test
+    public void testGetExecutionResultUnknownId() throws Exception {
+        Document dom = getAsDOM(
+                "wps?service=WPS&version=1.0.0&request=GetExecutionResult&executionId=unknown&outputId=result&mimetype=text/xml");
+        checkOws11Exception(dom, ServiceException.INVALID_PARAMETER_VALUE);
+    }
+
+    /** A dismiss of an unknown execution is a client error on the executionId parameter */
+    @Test
+    public void testDismissUnknownId() throws Exception {
+        Document dom = getAsDOM("wps?service=WPS&version=1.0.0&request=Dismiss&executionId=unknown");
+        checkOws11Exception(dom, ServiceException.INVALID_PARAMETER_VALUE, "executionId");
+    }
+
     @Test
     public void testDismissDuringExecution() throws Exception {
         // submit asynch request with no updates
@@ -1771,14 +1793,14 @@ public class ExecuteTest extends WPSTestSupport {
         // issue it again, we should be told the process does not exists
         dom = getAsDOM("wps?service=WPS&version=1.0.0&request=Dismiss&executionId=" + executionId);
         print(dom);
-        checkOws11Exception(dom);
+        checkOws11Exception(dom, ServiceException.INVALID_PARAMETER_VALUE, "executionId");
         // same goes when using the status url
 
         // still being dismissed
         status = statusTracker.getStatus(executionId);
         Assert.assertEquals(ProcessState.DISMISSING, status.getPhase());
         dom = getAsDOM(statusLocation);
-        checkOws11Exception(dom);
+        checkOws11Exception(dom, ServiceException.INVALID_PARAMETER_VALUE, "executionId");
 
         // make the process move forward so that it will notice the failure and bomb
         MonkeyProcess.progress("x3", 50f, true);

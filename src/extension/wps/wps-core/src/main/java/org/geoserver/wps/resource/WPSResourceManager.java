@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
@@ -41,7 +42,6 @@ import org.geoserver.platform.resource.Resources;
 import org.geoserver.wps.ProcessEvent;
 import org.geoserver.wps.ProcessListenerAdapter;
 import org.geoserver.wps.WPSException;
-import org.geoserver.wps.executor.ExecutionStatus;
 import org.geoserver.wps.executor.ProcessStatusTracker;
 import org.geoserver.wps.resource.ProcessArtifactsStore.ArtifactType;
 import org.geoserver.wps.xml.WPSConfiguration;
@@ -458,11 +458,15 @@ public class WPSResourceManager extends ProcessListenerAdapter
         return artifactsStore;
     }
 
+    /**
+     * Removes the files older than the threshold from the directories of the executions that are not running, including
+     * executions whose status is already gone. The running ids are read with a single call, because a status lookup per
+     * directory sends one query per directory to the status store, and there can be many directories.
+     */
     public void cleanExpiredResources(long expirationThreshold, ProcessStatusTracker tracker) {
+        Set<String> runningIds = tracker.getRunningExecutionIds();
         for (Resource r : artifactsStore.listExecutionResourcess()) {
-            ExecutionStatus status = tracker.getStatus(r.name());
-            // remove only the things that are not running
-            if (status == null || status.getPhase().isExecutionCompleted()) {
+            if (!runningIds.contains(r.name())) {
                 cleanupResource(r, expirationThreshold);
             }
         }

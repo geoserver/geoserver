@@ -9184,6 +9184,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="GetCapabilities">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#wfs_getcap_sections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Requesting selected sections
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -30408,6 +30425,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="GetCapabilities">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#wfs_getcap_sections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Requesting selected sections
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -30710,10 +30744,16 @@
 <td>Yes</td>
 <td>Operation name---Value is <code>GetCapabilities</code></td>
 </tr>
+<tr>
+<td><code>sections</code></td>
+<td>No</td>
+<td>Comma-separated list of the document components to return; see <a href="#wfs_getcap_sections">Requesting selected sections</a>. WFS 1.1.0 and 2.0.0 only. Default <code>All</code>.</td>
+</tr>
 </tbody>
 </table>
-<p>Although all of the above parameters are technically required as per the specification, GeoServer will provide default values if any parameters are omitted from a request.</p>
-<p>The GetCapabilities response is a lengthy XML document, the format of which is different for each of the supported versions. There are five main components in a GetCapabilities document:</p>
+<p>Although the <code>service</code>, <code>version</code> and <code>request</code> parameters are technically required as per the specification, GeoServer will provide default values if any of them are omitted from a request.</p>
+<h4 id="wfs_getcap_sections">Requesting selected sections<a class="headerlink" href="#wfs_getcap_sections" title="Permanent link">&para;</a></h4>
+<p>The GetCapabilities response is a lengthy XML document, the format of which is different for each of the supported versions. There are five main sections in a GetCapabilities document:</p>
 <table>
 <thead>
 <tr>
@@ -30744,6 +30784,25 @@
 </tr>
 </tbody>
 </table>
+<p>The rules for the <code>sections</code> value are:</p>
+<ul>
+<li>Valid values are section Component names above (also advertised in the <code>Sections</code> parameter of the GetCapabilities operation in <code>OperationsMetadata</code>): <code>ServiceIdentification</code>, <code>ServiceProvider</code>, <code>OperationsMetadata</code>, <code>FeatureTypeList</code>, <code>Filter_Capabilities</code> and <code>All</code>. Values are case-sensitive.</li>
+<li>Several sections can be requested as a comma-separated list, for example <code>sections=ServiceIdentification,FeatureTypeList</code>.</li>
+<li><code>All</code>, or omitting the parameter, returns the complete document.</li>
+<li>An unknown value returns an <code>InvalidParameterValue</code> exception with locator <code>sections</code>.</li>
+<li>The root <code>WFS_Capabilities</code> element, including its namespace declarations and <code>updateSequence</code> attribute, is always returned.</li>
+</ul>
+<p>For WFS 1.1.0 and 2.0.0, the optional <code>sections</code> parameter limits the response to the components listed above, for example:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>http://example.com/geoserver/wfs?
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>  service=wfs&amp;
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>  version=2.0.0&amp;
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>  request=GetCapabilities&amp;
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>  sections=FeatureTypeList
+</code></pre></div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>WFS 1.0.0 capabilities do not use the OWS Common sections model, so the <code>sections</code> parameter is ignored for version 1.0.0 and the complete document is always returned.</p>
+</div>
 <h3 id="wfs_dft">DescribeFeatureType<a class="headerlink" href="#wfs_dft" title="Permanent link">&para;</a></h3>
 <p><strong>DescribeFeatureType</strong> requests information about an individual feature type before requesting the actual data. Specifically, the operation will request a list of features and attributes for the given feature type, or list the feature types available.</p>
 <p>The parameters for DescribeFeatureType are:</p>
@@ -30789,116 +30848,116 @@
 </tbody>
 </table>
 <p>To return a list of feature types, the GET request would be as follows. This request will return the list of feature types, sorted by namespace:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>http://example.com/geoserver/wfs?
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>  service=wfs&amp;
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>  version=2.0.0&amp;
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>  request=DescribeFeatureType
-</code></pre></div>
-<p>To list information about a specific feature type called <code>namespace:featuretype</code>, the GET request would be:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>http://example.com/geoserver/wfs?
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>  service=wfs&amp;
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>  version=2.0.0&amp;
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>  request=DescribeFeatureType&amp;
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>  typeNames=namespace:featuretype
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>  request=DescribeFeatureType
+</code></pre></div>
+<p>To list information about a specific feature type called <code>namespace:featuretype</code>, the GET request would be:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>http://example.com/geoserver/wfs?
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>  service=wfs&amp;
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>  version=2.0.0&amp;
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>  request=DescribeFeatureType&amp;
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>  typeNames=namespace:featuretype
 </code></pre></div>
 <h3 id="wfs_getfeature">GetFeature<a class="headerlink" href="#wfs_getfeature" title="Permanent link">&para;</a></h3>
 <p>The <strong>GetFeature</strong> operation returns a selection of features from the data source.</p>
 <p>This request will execute a GetFeature request for a given layer <code>namespace:featuretype</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>http://example.com/geoserver/wfs?
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>  service=wfs&amp;
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>  version=2.0.0&amp;
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>  request=GetFeature&amp;
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>  typeNames=namespace:featuretype
-</code></pre></div>
-<p>Executing this command will return the geometries for all features in given a feature type, potentially a large amount of data. To limit the output, you can restrict the GetFeature request to a single feature by including an additional parameter, <code>featureID</code> and providing the ID of a specific feature. In this case, the GET request would be:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>http://example.com/geoserver/wfs?
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>  service=wfs&amp;
 <a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>  version=2.0.0&amp;
 <a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>  request=GetFeature&amp;
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>  typeNames=namespace:featuretype&amp;
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>  featureID=feature
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>  typeNames=namespace:featuretype
 </code></pre></div>
-<p>If the ID of the feature is unknown but you still want to limit the number of features returned, use the <code>count</code> parameter for WFS 2.0.0 or the <code>maxFeatures</code> parameter for earlier WFS versions. In the examples below, <code>N</code> represents the number of features to return:</p>
+<p>Executing this command will return the geometries for all features in given a feature type, potentially a large amount of data. To limit the output, you can restrict the GetFeature request to a single feature by including an additional parameter, <code>featureID</code> and providing the ID of a specific feature. In this case, the GET request would be:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>http://example.com/geoserver/wfs?
 <a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>  service=wfs&amp;
 <a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>  version=2.0.0&amp;
 <a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>  request=GetFeature&amp;
 <a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>  typeNames=namespace:featuretype&amp;
-<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>  count=N
-<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>
-<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>http://example.com/geoserver/wfs?
-<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>  service=wfs&amp;
-<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a>  version=1.1.0&amp;
-<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a>  request=GetFeature&amp;
-<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a>  typeName=namespace:featuretype&amp;
-<a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a>  maxFeatures=N
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>  featureID=feature
+</code></pre></div>
+<p>If the ID of the feature is unknown but you still want to limit the number of features returned, use the <code>count</code> parameter for WFS 2.0.0 or the <code>maxFeatures</code> parameter for earlier WFS versions. In the examples below, <code>N</code> represents the number of features to return:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>http://example.com/geoserver/wfs?
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>  service=wfs&amp;
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>  version=2.0.0&amp;
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>  request=GetFeature&amp;
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>  typeNames=namespace:featuretype&amp;
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>  count=N
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>http://example.com/geoserver/wfs?
+<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>  service=wfs&amp;
+<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>  version=1.1.0&amp;
+<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>  request=GetFeature&amp;
+<a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a>  typeName=namespace:featuretype&amp;
+<a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a>  maxFeatures=N
 </code></pre></div>
 <p>Exactly which N features will be returned depends in the internal structure of the data. However, you can sort the returned selection based on an attribute value. In the following example, an attribute is included in the request using the <code>sortBy=attribute</code> parameter (replace <code>attribute</code> with the attribute you wish to sort by):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>http://example.com/geoserver/wfs?
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>   service=wfs&amp;
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>   version=2.0.0&amp;
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>   request=GetFeature&amp;
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>   typeNames=namespace:featuretype&amp;
-<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>   count=N&amp;
-<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>   sortBy=attribute
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>http://example.com/geoserver/wfs?
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>   service=wfs&amp;
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>   version=2.0.0&amp;
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>   request=GetFeature&amp;
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>   typeNames=namespace:featuretype&amp;
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>   count=N&amp;
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>   sortBy=attribute
 </code></pre></div>
 <p>The default sort operation is to sort in ascending order. Some WFS servers require the sort order to be specified, even if an ascending order sort if required. In this case, append a <code>+A</code> to the request. Conversely, add a <code>+D</code> to the request to sort in descending order as follows:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>http://example.com/geoserver/wfs?
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>  service=wfs&amp;
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>  version=2.0.0&amp;
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>  request=GetFeature&amp;
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>  typeNames=namespace:featuretype&amp;
-<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>  count=N&amp;
-<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>  sortBy=attribute+D
-</code></pre></div>
-<p>There is no obligation to use <code>sortBy</code> with <code>count</code> in a GetFeature request, but they can be used together to manage the returned selection of features more effectively.</p>
-<p>To restrict a GetFeature request by attribute rather than feature, use the <code>propertyName</code> key in the form <code>propertyName=attribute</code>. You can specify a single attribute, or multiple attributes separated by commas. To search for a single attribute in all features, the following request would be required:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>http://example.com/geoserver/wfs?
 <a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>  service=wfs&amp;
 <a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>  version=2.0.0&amp;
 <a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>  request=GetFeature&amp;
 <a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>  typeNames=namespace:featuretype&amp;
-<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>  propertyName=attribute
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>  count=N&amp;
+<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a>  sortBy=attribute+D
 </code></pre></div>
-<p>For a single property from just one feature, use both <code>featureID</code> and <code>propertyName</code>:</p>
+<p>There is no obligation to use <code>sortBy</code> with <code>count</code> in a GetFeature request, but they can be used together to manage the returned selection of features more effectively.</p>
+<p>To restrict a GetFeature request by attribute rather than feature, use the <code>propertyName</code> key in the form <code>propertyName=attribute</code>. You can specify a single attribute, or multiple attributes separated by commas. To search for a single attribute in all features, the following request would be required:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>http://example.com/geoserver/wfs?
 <a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>  service=wfs&amp;
 <a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>  version=2.0.0&amp;
 <a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>  request=GetFeature&amp;
 <a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>  typeNames=namespace:featuretype&amp;
-<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>  featureID=feature&amp;
-<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>  propertyName=attribute
+<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>  propertyName=attribute
 </code></pre></div>
-<p>For more than one property from a single feature, use a comma-separated list of values for <code>propertyName</code>:</p>
+<p>For a single property from just one feature, use both <code>featureID</code> and <code>propertyName</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>http://example.com/geoserver/wfs?
 <a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>  service=wfs&amp;
 <a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>  version=2.0.0&amp;
 <a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>  request=GetFeature&amp;
 <a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>  typeNames=namespace:featuretype&amp;
 <a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>  featureID=feature&amp;
-<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a>  propertyName=attribute1,attribute2
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a>  propertyName=attribute
+</code></pre></div>
+<p>For more than one property from a single feature, use a comma-separated list of values for <code>propertyName</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>http://example.com/geoserver/wfs?
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>  service=wfs&amp;
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>  version=2.0.0&amp;
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>  request=GetFeature&amp;
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>  typeNames=namespace:featuretype&amp;
+<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a>  featureID=feature&amp;
+<a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a>  propertyName=attribute1,attribute2
 </code></pre></div>
 <p>While the above permutations for a GetFeature request focused on non-spatial parameters, it is also possible to query for features based on geometry. While there are limited options available in a GET request for spatial queries (more are available in POST requests using filters), filtering by bounding box (BBOX) is supported.</p>
 <p>The BBOX parameter allows you to search for features that are contained (or partially contained) inside a box of user-defined coordinates. The format of the BBOX parameter is <code>bbox=a1,b1,a2,b2,[crs]</code> where <code>a1</code>, <code>b1</code>, <code>a2</code>, and <code>b2</code> represent the coordinate values. The optional <code>crs</code> parameter is used to name the CRS for the bbox coordinates (if they are different to the featureTypes native CRS.) The order of coordinates passed to the BBOX parameter depends on the coordinate system used (this is why the coordinate syntax isn't represented with <code>x</code> or <code>y</code>.)</p>
 <p>To specify the coordinate system for the returned features, append <code>srsName=CRS</code> to the WFS request, where <code>CRS</code> is the Coordinate Reference System you wish to use.</p>
 <p>As for which corners of the bounding box to specify, the only requirement is for a bottom corner (left or right) to be provided first. For example, bottom left and top right, or bottom right and top left.</p>
 <p>An example request returning features based on a bounding box (using the featureTypes native CRS):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>http://example.com/geoserver/wfs?
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>  service=wfs&amp;
-<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>  version=2.0.0&amp;
-<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>  request=GetFeature&amp;
-<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>  typeNames=namespace:featuretype&amp;
-<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a>  srsName=CRS&amp;
-<a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a>  bbox=a1,b1,a2,b2
-</code></pre></div>
-<p>To request features using a bounding box with CRS different from featureTypes native CRS:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>http://example.com/geoserver/wfs?
 <a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>  service=wfs&amp;
 <a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>  version=2.0.0&amp;
 <a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>  request=GetFeature&amp;
 <a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>  typeNames=namespace:featuretype&amp;
 <a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>  srsName=CRS&amp;
-<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>  bbox=a1,b1,a2,b2,CRS
+<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>  bbox=a1,b1,a2,b2
+</code></pre></div>
+<p>To request features using a bounding box with CRS different from featureTypes native CRS:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>http://example.com/geoserver/wfs?
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>  service=wfs&amp;
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>  version=2.0.0&amp;
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>  request=GetFeature&amp;
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>  typeNames=namespace:featuretype&amp;
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>  srsName=CRS&amp;
+<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>  bbox=a1,b1,a2,b2,CRS
 </code></pre></div>
 <h3 id="lockfeature">LockFeature<a class="headerlink" href="#lockfeature" title="Permanent link">&para;</a></h3>
 <p>A <strong>LockFeature</strong> operation provides a long-term feature locking mechanism to ensure consistency in edit transactions. If one client fetches a feature and makes some changes before submitting it back to the WFS, locks prevent other clients from making any changes to the same feature, ensuring a transaction that can be serialized. If a WFS server supports this operation, it will be reported in the server's GetCapabilities response.</p>
@@ -30919,21 +30978,21 @@
 </div>
 <p>A <strong>GetPropertyValue</strong> operation retrieves the value of a feature property, or part of the value of a complex feature property, from a data source for a given set of features identified by a query.</p>
 <p>This example retrieves the geographic content only of the features in the <code>topp:states</code> layer:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>http://example.com/geoserver/wfs?
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>  service=wfs&amp;
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>  version=2.0.0&amp;
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>  request=GetPropertyValue&amp;
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>  typeNames=topp:states&amp;
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>  valueReference=the_geom
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>http://example.com/geoserver/wfs?
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>  service=wfs&amp;
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>  version=2.0.0&amp;
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>  request=GetPropertyValue&amp;
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>  typeNames=topp:states&amp;
+<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>  valueReference=the_geom
 </code></pre></div>
 <p>The same example in a POST request:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="nt">&lt;wfs:GetPropertyValue</span><span class="w"> </span><span class="na">service=</span><span class="s">'WFS'</span><span class="w"> </span><span class="na">version=</span><span class="s">'2.0.0'</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="w"> </span><span class="na">xmlns:topp=</span><span class="s">'http://www.openplans.org/topp'</span>
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="w"> </span><span class="na">xmlns:fes=</span><span class="s">'http://www.opengis.net/fes/2.0'</span>
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="w"> </span><span class="na">xmlns:wfs=</span><span class="s">'http://www.opengis.net/wfs/2.0'</span>
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="w"> </span><span class="na">valueReference=</span><span class="s">'the_geom'</span><span class="nt">&gt;</span>
-<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="w">  </span><span class="nt">&lt;wfs:Query</span><span class="w"> </span><span class="na">typeNames=</span><span class="s">'topp:states'</span><span class="nt">/&gt;</span>
-<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="nt">&lt;/wfs:GetPropertyValue&gt;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="nt">&lt;wfs:GetPropertyValue</span><span class="w"> </span><span class="na">service=</span><span class="s">'WFS'</span><span class="w"> </span><span class="na">version=</span><span class="s">'2.0.0'</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="w"> </span><span class="na">xmlns:topp=</span><span class="s">'http://www.openplans.org/topp'</span>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="w"> </span><span class="na">xmlns:fes=</span><span class="s">'http://www.opengis.net/fes/2.0'</span>
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="w"> </span><span class="na">xmlns:wfs=</span><span class="s">'http://www.opengis.net/wfs/2.0'</span>
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="w"> </span><span class="na">valueReference=</span><span class="s">'the_geom'</span><span class="nt">&gt;</span>
+<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="w">  </span><span class="nt">&lt;wfs:Query</span><span class="w"> </span><span class="na">typeNames=</span><span class="s">'topp:states'</span><span class="nt">/&gt;</span>
+<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="nt">&lt;/wfs:GetPropertyValue&gt;</span>
 </code></pre></div>
 <p>To retrieve value for a different attribute, alter the <code>valueReference</code> parameter.</p>
 <h3 id="getfeaturewithlock">GetFeatureWithLock<a class="headerlink" href="#getfeaturewithlock" title="Permanent link">&para;</a></h3>
@@ -30943,14 +31002,14 @@
 </div>
 <p>A <strong>GetFeatureWithLock</strong> operation is similar to a <strong>GetFeature</strong> operation, except that when the set of features are returned from the WFS server, the features are also locked in anticipation of a subsequent transaction operation.</p>
 <p>This POST example retrieves the features of the <code>topp:states</code> layer, but in addition locks those features for five minutes.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="nt">&lt;wfs:GetFeatureWithLock</span><span class="w"> </span><span class="na">service=</span><span class="s">'WFS'</span><span class="w"> </span><span class="na">version=</span><span class="s">'2.0.0'</span>
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="w"> </span><span class="na">handle=</span><span class="s">'GetFeatureWithLock-tc1'</span><span class="w"> </span><span class="na">expiry=</span><span class="s">'5'</span><span class="w"> </span><span class="na">resultType=</span><span class="s">'results'</span>
-<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="w"> </span><span class="na">xmlns:topp=</span><span class="s">'http://www.openplans.org/topp'</span>
-<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="w"> </span><span class="na">xmlns:fes=</span><span class="s">'http://www.opengis.net/fes/2.0'</span>
-<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="w"> </span><span class="na">xmlns:wfs=</span><span class="s">'http://www.opengis.net/wfs/2.0'</span>
-<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="w"> </span><span class="na">valueReference=</span><span class="s">'the_geom'</span><span class="nt">&gt;</span>
-<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="w">  </span><span class="nt">&lt;wfs:Query</span><span class="w"> </span><span class="na">typeNames=</span><span class="s">'topp:states'</span><span class="nt">/&gt;</span>
-<a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a><span class="nt">&lt;/wfs:GetFeatureWithLock&gt;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="nt">&lt;wfs:GetFeatureWithLock</span><span class="w"> </span><span class="na">service=</span><span class="s">'WFS'</span><span class="w"> </span><span class="na">version=</span><span class="s">'2.0.0'</span>
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="w"> </span><span class="na">handle=</span><span class="s">'GetFeatureWithLock-tc1'</span><span class="w"> </span><span class="na">expiry=</span><span class="s">'5'</span><span class="w"> </span><span class="na">resultType=</span><span class="s">'results'</span>
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="w"> </span><span class="na">xmlns:topp=</span><span class="s">'http://www.openplans.org/topp'</span>
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="w"> </span><span class="na">xmlns:fes=</span><span class="s">'http://www.opengis.net/fes/2.0'</span>
+<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="w"> </span><span class="na">xmlns:wfs=</span><span class="s">'http://www.opengis.net/wfs/2.0'</span>
+<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="w"> </span><span class="na">valueReference=</span><span class="s">'the_geom'</span><span class="nt">&gt;</span>
+<a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a><span class="w">  </span><span class="nt">&lt;wfs:Query</span><span class="w"> </span><span class="na">typeNames=</span><span class="s">'topp:states'</span><span class="nt">/&gt;</span>
+<a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a><span class="nt">&lt;/wfs:GetFeatureWithLock&gt;</span>
 </code></pre></div>
 <p>To adjust the lock time, alter the <code>expiry</code> parameter.</p>
 <h3 id="createstoredquery">CreateStoredQuery<a class="headerlink" href="#createstoredquery" title="Permanent link">&para;</a></h3>
@@ -30960,29 +31019,29 @@
 </div>
 <p>A <strong>CreateStoredQuery</strong> operation creates a stored query on the WFS server. The definition of the stored query is encoded in the <code>StoredQueryDefinition</code> parameter and is given an ID for a reference.</p>
 <p>This POST example creates a new stored query (called "myStoredQuery") that filters the <code>topp:states</code> layer to those features that are within a given area of interest (<code>${AreaOfInterest}</code>):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="nt">&lt;wfs:CreateStoredQuery</span><span class="w"> </span><span class="na">service=</span><span class="s">'WFS'</span><span class="w"> </span><span class="na">version=</span><span class="s">'2.0.0'</span>
-<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="w"> </span><span class="na">xmlns:wfs=</span><span class="s">'http://www.opengis.net/wfs/2.0'</span>
-<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="w"> </span><span class="na">xmlns:fes=</span><span class="s">'http://www.opengis.org/fes/2.0'</span>
-<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="w"> </span><span class="na">xmlns:gml=</span><span class="s">'http://www.opengis.net/gml/3.2'</span>
-<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="w"> </span><span class="na">xmlns:myns=</span><span class="s">'http://www.someserver.com/myns'</span>
-<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="w"> </span><span class="na">xmlns:topp=</span><span class="s">'http://www.openplans.org/topp'</span><span class="nt">&gt;</span>
-<a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a><span class="w">  </span><span class="nt">&lt;wfs:StoredQueryDefinition</span><span class="w"> </span><span class="na">id=</span><span class="s">'myStoredQuery'</span><span class="nt">&gt;</span>
-<a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a><span class="w">    </span><span class="nt">&lt;wfs:Parameter</span><span class="w"> </span><span class="na">name=</span><span class="s">'AreaOfInterest'</span><span class="w"> </span><span class="na">type=</span><span class="s">'gml:Polygon'</span><span class="nt">/&gt;</span>
-<a id="__codelineno-17-9" name="__codelineno-17-9" href="#__codelineno-17-9"></a><span class="w">    </span><span class="nt">&lt;wfs:QueryExpressionText</span>
-<a id="__codelineno-17-10" name="__codelineno-17-10" href="#__codelineno-17-10"></a><span class="w">     </span><span class="na">returnFeatureTypes=</span><span class="s">'topp:states'</span>
-<a id="__codelineno-17-11" name="__codelineno-17-11" href="#__codelineno-17-11"></a><span class="w">     </span><span class="na">language=</span><span class="s">'urn:ogc:def:queryLanguage:OGC-WFS::WFS_QueryExpression'</span>
-<a id="__codelineno-17-12" name="__codelineno-17-12" href="#__codelineno-17-12"></a><span class="w">     </span><span class="na">isPrivate=</span><span class="s">'false'</span><span class="nt">&gt;</span>
-<a id="__codelineno-17-13" name="__codelineno-17-13" href="#__codelineno-17-13"></a><span class="w">      </span><span class="nt">&lt;wfs:Query</span><span class="w"> </span><span class="na">typeNames=</span><span class="s">'topp:states'</span><span class="nt">&gt;</span>
-<a id="__codelineno-17-14" name="__codelineno-17-14" href="#__codelineno-17-14"></a><span class="w">        </span><span class="nt">&lt;fes:Filter&gt;</span>
-<a id="__codelineno-17-15" name="__codelineno-17-15" href="#__codelineno-17-15"></a><span class="w">          </span><span class="nt">&lt;fes:Within&gt;</span>
-<a id="__codelineno-17-16" name="__codelineno-17-16" href="#__codelineno-17-16"></a><span class="w">            </span><span class="nt">&lt;fes:ValueReference&gt;</span>the_geom<span class="nt">&lt;/fes:ValueReference&gt;</span>
-<a id="__codelineno-17-17" name="__codelineno-17-17" href="#__codelineno-17-17"></a><span class="w">             </span>${AreaOfInterest}
-<a id="__codelineno-17-18" name="__codelineno-17-18" href="#__codelineno-17-18"></a><span class="w">          </span><span class="nt">&lt;/fes:Within&gt;</span>
-<a id="__codelineno-17-19" name="__codelineno-17-19" href="#__codelineno-17-19"></a><span class="w">        </span><span class="nt">&lt;/fes:Filter&gt;</span>
-<a id="__codelineno-17-20" name="__codelineno-17-20" href="#__codelineno-17-20"></a><span class="w">      </span><span class="nt">&lt;/wfs:Query&gt;</span>
-<a id="__codelineno-17-21" name="__codelineno-17-21" href="#__codelineno-17-21"></a><span class="w">    </span><span class="nt">&lt;/wfs:QueryExpressionText&gt;</span>
-<a id="__codelineno-17-22" name="__codelineno-17-22" href="#__codelineno-17-22"></a><span class="w">  </span><span class="nt">&lt;/wfs:StoredQueryDefinition&gt;</span>
-<a id="__codelineno-17-23" name="__codelineno-17-23" href="#__codelineno-17-23"></a><span class="nt">&lt;/wfs:CreateStoredQuery&gt;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="nt">&lt;wfs:CreateStoredQuery</span><span class="w"> </span><span class="na">service=</span><span class="s">'WFS'</span><span class="w"> </span><span class="na">version=</span><span class="s">'2.0.0'</span>
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="w"> </span><span class="na">xmlns:wfs=</span><span class="s">'http://www.opengis.net/wfs/2.0'</span>
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="w"> </span><span class="na">xmlns:fes=</span><span class="s">'http://www.opengis.org/fes/2.0'</span>
+<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="w"> </span><span class="na">xmlns:gml=</span><span class="s">'http://www.opengis.net/gml/3.2'</span>
+<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="w"> </span><span class="na">xmlns:myns=</span><span class="s">'http://www.someserver.com/myns'</span>
+<a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="w"> </span><span class="na">xmlns:topp=</span><span class="s">'http://www.openplans.org/topp'</span><span class="nt">&gt;</span>
+<a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="w">  </span><span class="nt">&lt;wfs:StoredQueryDefinition</span><span class="w"> </span><span class="na">id=</span><span class="s">'myStoredQuery'</span><span class="nt">&gt;</span>
+<a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="w">    </span><span class="nt">&lt;wfs:Parameter</span><span class="w"> </span><span class="na">name=</span><span class="s">'AreaOfInterest'</span><span class="w"> </span><span class="na">type=</span><span class="s">'gml:Polygon'</span><span class="nt">/&gt;</span>
+<a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a><span class="w">    </span><span class="nt">&lt;wfs:QueryExpressionText</span>
+<a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a><span class="w">     </span><span class="na">returnFeatureTypes=</span><span class="s">'topp:states'</span>
+<a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a><span class="w">     </span><span class="na">language=</span><span class="s">'urn:ogc:def:queryLanguage:OGC-WFS::WFS_QueryExpression'</span>
+<a id="__codelineno-18-12" name="__codelineno-18-12" href="#__codelineno-18-12"></a><span class="w">     </span><span class="na">isPrivate=</span><span class="s">'false'</span><span class="nt">&gt;</span>
+<a id="__codelineno-18-13" name="__codelineno-18-13" href="#__codelineno-18-13"></a><span class="w">      </span><span class="nt">&lt;wfs:Query</span><span class="w"> </span><span class="na">typeNames=</span><span class="s">'topp:states'</span><span class="nt">&gt;</span>
+<a id="__codelineno-18-14" name="__codelineno-18-14" href="#__codelineno-18-14"></a><span class="w">        </span><span class="nt">&lt;fes:Filter&gt;</span>
+<a id="__codelineno-18-15" name="__codelineno-18-15" href="#__codelineno-18-15"></a><span class="w">          </span><span class="nt">&lt;fes:Within&gt;</span>
+<a id="__codelineno-18-16" name="__codelineno-18-16" href="#__codelineno-18-16"></a><span class="w">            </span><span class="nt">&lt;fes:ValueReference&gt;</span>the_geom<span class="nt">&lt;/fes:ValueReference&gt;</span>
+<a id="__codelineno-18-17" name="__codelineno-18-17" href="#__codelineno-18-17"></a><span class="w">             </span>${AreaOfInterest}
+<a id="__codelineno-18-18" name="__codelineno-18-18" href="#__codelineno-18-18"></a><span class="w">          </span><span class="nt">&lt;/fes:Within&gt;</span>
+<a id="__codelineno-18-19" name="__codelineno-18-19" href="#__codelineno-18-19"></a><span class="w">        </span><span class="nt">&lt;/fes:Filter&gt;</span>
+<a id="__codelineno-18-20" name="__codelineno-18-20" href="#__codelineno-18-20"></a><span class="w">      </span><span class="nt">&lt;/wfs:Query&gt;</span>
+<a id="__codelineno-18-21" name="__codelineno-18-21" href="#__codelineno-18-21"></a><span class="w">    </span><span class="nt">&lt;/wfs:QueryExpressionText&gt;</span>
+<a id="__codelineno-18-22" name="__codelineno-18-22" href="#__codelineno-18-22"></a><span class="w">  </span><span class="nt">&lt;/wfs:StoredQueryDefinition&gt;</span>
+<a id="__codelineno-18-23" name="__codelineno-18-23" href="#__codelineno-18-23"></a><span class="nt">&lt;/wfs:CreateStoredQuery&gt;</span>
 </code></pre></div>
 <h3 id="dropstoredquery">DropStoredQuery<a class="headerlink" href="#dropstoredquery" title="Permanent link">&para;</a></h3>
 <div class="admonition note">
@@ -30991,14 +31050,14 @@
 </div>
 <p>A <strong>DropStoredQuery</strong> operation drops a stored query previous created by a CreateStoredQuery operation. The request accepts the ID of the query to drop.</p>
 <p>This example will drop a stored query with an ID of <code>myStoredQuery</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>http://example.com/geoserver/wfs?
-<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>  request=DropStoredQuery&amp;
-<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>  storedQuery_Id=myStoredQuery
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>http://example.com/geoserver/wfs?
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>  request=DropStoredQuery&amp;
+<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>  storedQuery_Id=myStoredQuery
 </code></pre></div>
 <p>The same example in a POST request:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="nt">&lt;wfs:DropStoredQuery</span>
-<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="w"> </span><span class="na">xmlns:wfs=</span><span class="s">'http://www.opengis.net/wfs/2.0'</span>
-<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="w"> </span><span class="na">service=</span><span class="s">'WFS'</span><span class="w"> </span><span class="na">id=</span><span class="s">'myStoredQuery'</span><span class="nt">/&gt;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="nt">&lt;wfs:DropStoredQuery</span>
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="w"> </span><span class="na">xmlns:wfs=</span><span class="s">'http://www.opengis.net/wfs/2.0'</span>
+<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="w"> </span><span class="na">service=</span><span class="s">'WFS'</span><span class="w"> </span><span class="na">id=</span><span class="s">'myStoredQuery'</span><span class="nt">/&gt;</span>
 </code></pre></div>
 <h3 id="liststoredqueries">ListStoredQueries<a class="headerlink" href="#liststoredqueries" title="Permanent link">&para;</a></h3>
 <div class="admonition note">
@@ -31007,15 +31066,15 @@
 </div>
 <p>A <strong>ListStoredQueries</strong> operation returns a list of the stored queries currently maintained by the WFS server.</p>
 <p>This example lists all stored queries on the server:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>http://example.com/geoserver/wfs?
-<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>  request=ListStoredQueries&amp;
-<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>  service=wfs&amp;
-<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a>  version=2.0.0
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>http://example.com/geoserver/wfs?
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>  request=ListStoredQueries&amp;
+<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>  service=wfs&amp;
+<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a>  version=2.0.0
 </code></pre></div>
 <p>The same example in a POST request:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="nt">&lt;wfs:ListStoredQueries</span><span class="w"> </span><span class="na">service=</span><span class="s">'WFS'</span>
-<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="w"> </span><span class="na">version=</span><span class="s">'2.0.0'</span>
-<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="w"> </span><span class="na">xmlns:wfs=</span><span class="s">'http://www.opengis.net/wfs/2.0'</span><span class="nt">/&gt;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="nt">&lt;wfs:ListStoredQueries</span><span class="w"> </span><span class="na">service=</span><span class="s">'WFS'</span>
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="w"> </span><span class="na">version=</span><span class="s">'2.0.0'</span>
+<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a><span class="w"> </span><span class="na">xmlns:wfs=</span><span class="s">'http://www.opengis.net/wfs/2.0'</span><span class="nt">/&gt;</span>
 </code></pre></div>
 <h3 id="describestoredqueries">DescribeStoredQueries<a class="headerlink" href="#describestoredqueries" title="Permanent link">&para;</a></h3>
 <div class="admonition note">
@@ -31024,16 +31083,16 @@
 </div>
 <p>A <strong>DescribeStoredQuery</strong> operation returns detailed metadata about each stored query maintained by the WFS server. A description of an individual query may be requested by providing the ID of the specific query. If no ID is provided, all queries are described.</p>
 <p>This example describes the existing stored query with an ID of <code>urn:ogc:def:query:OGC-WFS::GetFeatureById</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>http://example.com/geoserver/wfs?
-<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>  request=DescribeStoredQueries&amp;
-<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>  storedQuery_Id=urn:ogc:def:query:OGC-WFS::GetFeatureById
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>http://example.com/geoserver/wfs?
+<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>  request=DescribeStoredQueries&amp;
+<a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a>  storedQuery_Id=urn:ogc:def:query:OGC-WFS::GetFeatureById
 </code></pre></div>
 <p>The same example in a POST request:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="nt">&lt;wfs:DescribeStoredQueries</span>
-<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="w"> </span><span class="na">xmlns:wfs=</span><span class="s">'http://www.opengis.net/wfs/2.0'</span>
-<a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a><span class="w"> </span><span class="na">service=</span><span class="s">'WFS'</span><span class="nt">&gt;</span>
-<a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a><span class="w">  </span><span class="nt">&lt;wfs:StoredQueryId&gt;</span>urn:ogc:def:query:OGC-WFS::GetFeatureById<span class="nt">&lt;/wfs:StoredQueryId&gt;</span>
-<a id="__codelineno-23-5" name="__codelineno-23-5" href="#__codelineno-23-5"></a><span class="nt">&lt;/wfs:DescribeStoredQueries&gt;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="nt">&lt;wfs:DescribeStoredQueries</span>
+<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="w"> </span><span class="na">xmlns:wfs=</span><span class="s">'http://www.opengis.net/wfs/2.0'</span>
+<a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="w"> </span><span class="na">service=</span><span class="s">'WFS'</span><span class="nt">&gt;</span>
+<a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a><span class="w">  </span><span class="nt">&lt;wfs:StoredQueryId&gt;</span>urn:ogc:def:query:OGC-WFS::GetFeatureById<span class="nt">&lt;/wfs:StoredQueryId&gt;</span>
+<a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a><span class="nt">&lt;/wfs:DescribeStoredQueries&gt;</span>
 </code></pre></div>
 <h2 id="exceptions">Exceptions<a class="headerlink" href="#exceptions" title="Permanent link">&para;</a></h2>
 <p>WFS also supports a number of formats for reporting exceptions. The supported values for exception reporting are:</p>

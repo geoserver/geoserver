@@ -16,6 +16,7 @@ import org.geotools.util.logging.Logging;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestCustomizers;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest.Builder;
+import org.springframework.security.web.util.UrlUtils;
 import org.springframework.util.Assert;
 
 /**
@@ -63,6 +64,10 @@ public class GeoServerAuthorizationRequestCustomizer implements Consumer<OAuth2A
             if (lIsOidc && lIsOidcRespMode) {
                 applyResponseModeParam(pBuilder);
             }
+
+            if (lRegId instanceof String lRegIdStr) {
+                applyRedirectUri(pBuilder, lRegIdStr);
+            }
         };
         pBuilder.attributes(lCustomizer);
     }
@@ -71,6 +76,17 @@ public class GeoServerAuthorizationRequestCustomizer implements Consumer<OAuth2A
     private void applyPKCE(Builder pBuilder) {
         Consumer<Builder> lConsumer = OAuth2AuthorizationRequestCustomizers.withPkce();
         lConsumer.accept(pBuilder);
+    }
+
+    /**
+     * The redirect URI of the client registration was computed when the filter was built. Compute it again for this
+     * request, so that it follows the Proxy Base URL in effect now, including one built from the request headers.
+     */
+    private void applyRedirectUri(Builder pBuilder, String pRegId) {
+        String lRedirectUri = config.getRedirectUri(pRegId);
+        if (UrlUtils.isAbsoluteUrl(lRedirectUri)) {
+            pBuilder.redirectUri(lRedirectUri);
+        }
     }
 
     private void applyResponseModeParam(Builder pBuilder) {

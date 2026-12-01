@@ -18,7 +18,10 @@ import org.geoserver.platform.resource.FileSystemResourceStore;
 import org.geoserver.platform.resource.Resource;
 import org.geoserver.wps.WPSException;
 import org.geoserver.wps.WPSTestSupport;
+import org.geoserver.wps.executor.ExecutionStatus;
+import org.geoserver.wps.executor.ProcessState;
 import org.geoserver.wps.executor.ProcessStatusTracker;
+import org.geotools.feature.NameImpl;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -99,6 +102,24 @@ public class WPSResourceManagerTest extends WPSTestSupport {
 
         // Check the processId folder doesn't exist anymore
         assertFalse(processDir.exists());
+    }
+
+    /** The cleanup keeps the resources of every execution that has not completed, whatever their age */
+    @Test
+    public void testCleanupKeepsRunning() throws Exception {
+        String runningId = "running";
+        resourceMgr.getOutputResource(runningId, "running.txt").file();
+        ExecutionStatus running = new ExecutionStatus(new NameImpl("test"), runningId, true);
+        running.setPhase(ProcessState.RUNNING);
+        tracker.getStore().save(running);
+        String orphanId = "orphan";
+        resourceMgr.getOutputResource(orphanId, "orphan.txt").file();
+
+        // a threshold in the future makes every resource old enough to be removed
+        resourceMgr.cleanExpiredResources(System.currentTimeMillis() + 1000, tracker);
+
+        assertTrue(new File(WPS_RESOURCE_DIR, runningId).exists());
+        assertFalse(new File(WPS_RESOURCE_DIR, orphanId).exists());
     }
 
     @Test

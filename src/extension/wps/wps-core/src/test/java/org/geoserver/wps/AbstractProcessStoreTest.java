@@ -264,6 +264,11 @@ public abstract class AbstractProcessStoreTest {
         assertNull(store.get("removed"));
     }
 
+    @Test
+    public void testGetRunningExecutionIds() {
+        assertEquals(Set.of("abcde1", "abcde3", "abcde4"), trackerOn(store).getRunningExecutionIds());
+    }
+
     private static Set<String> executionIds(List<ExecutionStatus> statuses) {
         return statuses.stream().map(ExecutionStatus::getExecutionId).collect(Collectors.toSet());
     }

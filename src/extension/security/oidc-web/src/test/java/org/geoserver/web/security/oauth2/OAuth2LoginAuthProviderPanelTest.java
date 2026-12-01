@@ -16,6 +16,7 @@ import org.apache.wicket.markup.html.form.CheckBox;
 import org.apache.wicket.model.Model;
 import org.apache.wicket.util.visit.IVisit;
 import org.apache.wicket.util.visit.IVisitor;
+import org.geoserver.platform.GeoServerEnvironment;
 import org.geoserver.security.oauth2.config.GeoServerOAuth2LoginFilterConfig;
 import org.geoserver.security.web.AbstractSecurityNamedServicePanelTest;
 import org.geoserver.security.web.AbstractSecurityPage;
@@ -391,6 +392,78 @@ public class OAuth2LoginAuthProviderPanelTest extends AbstractSecurityNamedServi
         newFormTester("panel:panel:form");
         panel = (OAuth2LoginAuthProviderPanel) formTester.getForm().get("panel");
         assertEquals(Boolean.TRUE, panel.getConfigModel().getObject().getAllowAdminLogin());
+    }
+
+    /**
+     * With environment parametrization active the page takes placeholders, saves them as they are written and shows
+     * them again, while the configuration the filter is built from has their values.
+     */
+    @Test
+    public void placeholdersSurviveSaveAndReopen() throws Exception {
+        System.setProperty("OIDC_PANEL_TEST_IDP", "https://idp.example.org/realms/test");
+        System.setProperty("OIDC_PANEL_TEST_CLIENT_ID", "the-client");
+        System.setProperty("ALLOW_ENV_PARAMETRIZATION", "true");
+        GeoServerEnvironment.reloadAllowEnvParametrization();
+        try {
+            String filterName = "PlaceholdersFilter";
+            navigateToOpenIdPanel(filterName);
+
+            String prefix = "panel:content:";
+            String baseUrl = "https://localhost:9090";
+
+            formTester.setValue(prefix + "baseRedirectUri", baseUrl + "/geoserver");
+            tester.executeAjaxEvent(formTester.getForm().get(prefix + "baseRedirectUri"), "change");
+
+            formTester.select(prefix + "providerSelector", 0);
+            tester.executeAjaxEvent(formTester.getForm().get(prefix + "providerSelector"), "change");
+
+            // WicketTester drops queued form data on each AJAX request, so set everything again
+            formTester.setValue(prefix + "baseRedirectUri", baseUrl + "/geoserver");
+            formTester.setValue(prefix + "name", filterName);
+            formTester.select(prefix + "providerSelector", 0);
+
+            String oidcPrefix = "panel:content:pfv:4:settings:";
+            formTester.setValue(oidcPrefix + "clientId", "${OIDC_PANEL_TEST_CLIENT_ID}");
+            formTester.setValue(oidcPrefix + "clientSecret", "oidcClientSecret");
+            formTester.setValue(oidcPrefix + "userNameAttribute", "preferred_username");
+            formTester.setValue(oidcPrefix + "displayOnScopeSupport:scopes", "openid");
+            formTester.setValue(oidcPrefix + "displayOnOidc:oidcTokenUri", "${OIDC_PANEL_TEST_IDP}/token");
+            formTester.setValue(oidcPrefix + "displayOnOidc:oidcAuthorizationUri", "${OIDC_PANEL_TEST_IDP}/authorize");
+            formTester.setValue(oidcPrefix + "displayOnOidc:oidcUserInfoUri", "${OIDC_PANEL_TEST_IDP}/userinfo");
+            formTester.setValue(oidcPrefix + "displayOnOidc:oidcJwkSetUri", "${OIDC_PANEL_TEST_IDP}/jws.json");
+
+            clickSave();
+            tester.assertNoErrorMessage();
+
+            // the page shows what was written
+            clickNamedServiceConfig(filterName);
+            newFormTester("panel:panel:form");
+            OAuth2LoginAuthProviderPanel panel =
+                    (OAuth2LoginAuthProviderPanel) formTester.getForm().get("panel");
+            GeoServerOAuth2LoginFilterConfig shown = panel.getConfigModel().getObject();
+            assertEquals("${OIDC_PANEL_TEST_CLIENT_ID}", shown.getOidcClientId());
+            assertEquals("${OIDC_PANEL_TEST_IDP}/token", shown.getOidcTokenUri());
+
+            // and saving it again from the page keeps it that way
+            clickSave();
+            tester.assertNoErrorMessage();
+
+            GeoServerOAuth2LoginFilterConfig stored =
+                    (GeoServerOAuth2LoginFilterConfig) getSecurityManager().loadFilterConfig(filterName, false);
+            assertEquals("${OIDC_PANEL_TEST_CLIENT_ID}", stored.getOidcClientId());
+            assertEquals("${OIDC_PANEL_TEST_IDP}/authorize", stored.getOidcAuthorizationUri());
+
+            GeoServerOAuth2LoginFilterConfig used =
+                    (GeoServerOAuth2LoginFilterConfig) getSecurityManager().loadFilterConfig(filterName, true);
+            assertEquals("the-client", used.getOidcClientId());
+            assertEquals("https://idp.example.org/realms/test/authorize", used.getOidcAuthorizationUri());
+            assertEquals("https://idp.example.org/realms/test/token", used.getOidcTokenUri());
+        } finally {
+            System.clearProperty("OIDC_PANEL_TEST_IDP");
+            System.clearProperty("OIDC_PANEL_TEST_CLIENT_ID");
+            System.clearProperty("ALLOW_ENV_PARAMETRIZATION");
+            GeoServerEnvironment.reloadAllowEnvParametrization();
+        }
     }
 
     @Test

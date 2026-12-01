@@ -7,6 +7,7 @@ package org.geoserver.security.oauth2.config;
 import java.io.Serial;
 import org.geoserver.security.config.PreAuthenticatedUserNameFilterConfig;
 import org.geoserver.security.config.SecurityAuthFilterConfig;
+import org.geoserver.security.config.SecurityConfig;
 
 /**
  * Configuration for {@link GeoServerOAuth2ResourceServerAuthenticationFilter}.
@@ -42,5 +43,20 @@ public class GeoServerOAuth2ResourceServerFilterConfig extends PreAuthenticatedU
     /** @param pIssuerUri the issuerUri to set */
     public void setIssuerUri(String pIssuerUri) {
         issuerUri = pIssuerUri;
+    }
+
+    /**
+     * Copies this configuration. When asked to, and with environment parametrization active
+     * ({@code -DALLOW_ENV_PARAMETRIZATION=true}), the <code>${...}</code> placeholders of the issuer URI are resolved
+     * in the copy, while this configuration keeps them.
+     */
+    @Override
+    public SecurityConfig clone(boolean allowEnvParametrization) {
+        GeoServerOAuth2ResourceServerFilterConfig target =
+                (GeoServerOAuth2ResourceServerFilterConfig) super.clone(allowEnvParametrization);
+        if (allowEnvParametrization) {
+            target.issuerUri = EnvironmentPlaceholders.resolve(target.issuerUri);
+        }
+        return target;
     }
 }

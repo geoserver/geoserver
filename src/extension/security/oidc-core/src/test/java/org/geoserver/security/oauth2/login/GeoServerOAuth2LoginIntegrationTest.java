@@ -58,6 +58,7 @@ import java.util.logging.Level;
 import java.util.stream.Collectors;
 import org.geoserver.data.test.SystemTestData;
 import org.geoserver.ows.util.KvpUtils;
+import org.geoserver.platform.GeoServerEnvironment;
 import org.geoserver.platform.GeoServerExtensions;
 import org.geoserver.security.GeoServerSecurityFilterChain;
 import org.geoserver.security.GeoServerSecurityFilterChainProxy;
@@ -579,6 +580,52 @@ public class GeoServerOAuth2LoginIntegrationTest extends GeoServerSystemTestSupp
                         .withTransformers("token-endpoint", "break-signature")));
 
         verifyLogin();
+    }
+
+    /**
+     * The endpoints and the client credentials are written as environment placeholders. The filter must run the whole
+     * login with their values: the token request authenticates with the client id and secret, and the id token is
+     * verified with the secret.
+     */
+    @Test
+    public void testLoginLogoutWithEnvironmentPlaceholders() throws Exception {
+        // given
+        System.setProperty("OIDC_TEST_IDP", authService);
+        System.setProperty("OIDC_TEST_CLIENT_ID", CLIENT_ID);
+        System.setProperty("OIDC_TEST_CLIENT_SECRET", CLIENT_SECRET);
+        System.setProperty("ALLOW_ENV_PARAMETRIZATION", "true");
+        GeoServerEnvironment.reloadAllowEnvParametrization();
+        try {
+            GeoServerSecurityManager manager = getSecurityManager();
+            GeoServerOAuth2LoginFilterConfig config =
+                    (GeoServerOAuth2LoginFilterConfig) manager.loadFilterConfig("openidconnect", false);
+            config.setOidcClientId("${OIDC_TEST_CLIENT_ID}");
+            config.setOidcClientSecret("${OIDC_TEST_CLIENT_SECRET}");
+            config.setOidcTokenUri("${OIDC_TEST_IDP}/token");
+            config.setOidcAuthorizationUri("${OIDC_TEST_IDP}/authorize");
+            config.setOidcUserInfoUri("${OIDC_TEST_IDP}/userinfo");
+            config.setOidcLogoutUri("${OIDC_TEST_IDP}/endSession");
+            config.setOidcJwkSetUri("${OIDC_TEST_IDP}/.well-known/jwks.json");
+            manager.saveFilter(config);
+
+            openIdService.stubFor(WireMock.post(urlPathEqualTo("/token"))
+                    .withBasicAuth(CLIENT_ID, CLIENT_SECRET)
+                    .withRequestBody(containing("grant_type=authorization_code"))
+                    .withRequestBody(containing("code=" + CODE))
+                    .willReturn(aResponse()
+                            .withStatus(200)
+                            .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                            .withTransformers("token-endpoint")));
+
+            // when
+            verifyLoginLogout();
+        } finally {
+            System.clearProperty("OIDC_TEST_IDP");
+            System.clearProperty("OIDC_TEST_CLIENT_ID");
+            System.clearProperty("OIDC_TEST_CLIENT_SECRET");
+            System.clearProperty("ALLOW_ENV_PARAMETRIZATION");
+            GeoServerEnvironment.reloadAllowEnvParametrization();
+        }
     }
 
     private void verifyLogin() throws IOException, ServletException {

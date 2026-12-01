@@ -10,12 +10,15 @@ import static org.geoserver.security.impl.GeoServerUser.ROOT_USERNAME;
 import static org.geoserver.security.oauth2.login.GeoServerOAuth2LoginAuthenticationFilterBuilder.DEFAULT_AUTHORIZATION_REQUEST_BASE_URI;
 
 import java.io.Serial;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import org.geoserver.config.GeoServer;
 import org.geoserver.platform.GeoServerExtensions;
 import org.geoserver.security.config.PreAuthenticatedUserNameFilterConfig;
 import org.geoserver.security.config.SecurityAuthFilterConfig;
+import org.geoserver.security.config.SecurityConfig;
 import org.geoserver.security.oauth2.login.OAuth2ClientRegistrationId;
 import org.geoserver.security.oauth2.login.OAuth2Provider;
 import org.springframework.util.StringUtils;
@@ -943,5 +946,89 @@ public class GeoServerOAuth2LoginFilterConfig extends PreAuthenticatedUserNameFi
 
     public void setValidateTokenAudienceClaimValue(String validateTokenAudienceClaimValue) {
         this.validateTokenAudienceClaimValue = validateTokenAudienceClaimValue;
+    }
+
+    /**
+     * Copies this configuration. When asked to, and with environment parametrization active
+     * ({@code -DALLOW_ENV_PARAMETRIZATION=true}), the <code>${...}</code> placeholders of every text field are resolved
+     * in the copy, while this configuration keeps them. GeoServer builds the filter from such a copy, and shows and
+     * saves the configuration as it was written.
+     */
+    @Override
+    public SecurityConfig clone(boolean allowEnvParametrization) {
+        GeoServerOAuth2LoginFilterConfig target =
+                (GeoServerOAuth2LoginFilterConfig) super.clone(allowEnvParametrization);
+        copyTransientFields(target);
+        if (allowEnvParametrization) {
+            target.resolvePlaceholders();
+        }
+        return target;
+    }
+
+    /**
+     * The copy is made through serialization, which leaves the transient fields behind: the marks of the redirect URIs
+     * set by hand. Going through the fields keeps a mark added later from being forgotten.
+     */
+    private void copyTransientFields(GeoServerOAuth2LoginFilterConfig target) {
+        for (Field field : GeoServerOAuth2LoginFilterConfig.class.getDeclaredFields()) {
+            int modifiers = field.getModifiers();
+            if (!Modifier.isTransient(modifiers) || Modifier.isStatic(modifiers)) {
+                continue;
+            }
+            try {
+                field.set(target, field.get(this));
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException("Cannot copy " + field.getName(), e);
+            }
+        }
+    }
+
+    /**
+     * Resolves the environment placeholders of every text field this class declares. Going through the fields, rather
+     * than through a list of them, keeps a field added later from being forgotten, and leaves alone the setters that
+     * record a redirect URI as set by hand.
+     */
+    private void resolvePlaceholders() {
+        for (Field field : textFields()) {
+            try {
+                field.set(this, EnvironmentPlaceholders.resolve((String) field.get(this)));
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException("Cannot resolve the placeholders of " + field.getName(), e);
+            }
+        }
+    }
+
+    /**
+     * The text fields that still hold a <code>${...}</code> placeholder. In the copy GeoServer builds the filter from,
+     * these are the placeholders nothing gave a value to: the variable is not defined where GeoServer runs, or
+     * environment parametrization is not active. The filter would use them as they are written.
+     *
+     * @return the names of the fields, empty when there is none
+     */
+    public List<String> unresolvedPlaceholders() {
+        List<String> names = new ArrayList<>();
+        for (Field field : textFields()) {
+            try {
+                String value = (String) field.get(this);
+                if (value != null && value.contains("${")) {
+                    names.add(field.getName());
+                }
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException("Cannot read " + field.getName(), e);
+            }
+        }
+        return names;
+    }
+
+    /** The fields of this class that hold text written by the administrator */
+    private static List<Field> textFields() {
+        List<Field> fields = new ArrayList<>();
+        for (Field field : GeoServerOAuth2LoginFilterConfig.class.getDeclaredFields()) {
+            int modifiers = field.getModifiers();
+            if (field.getType() == String.class && !Modifier.isStatic(modifiers) && !Modifier.isTransient(modifiers)) {
+                fields.add(field);
+            }
+        }
+        return fields;
     }
 }

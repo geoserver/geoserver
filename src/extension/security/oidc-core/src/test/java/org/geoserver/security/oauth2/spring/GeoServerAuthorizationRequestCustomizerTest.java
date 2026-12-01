@@ -82,6 +82,26 @@ public class GeoServerAuthorizationRequestCustomizerTest {
         assertTrue(additionalParams.isEmpty());
     }
 
+    /** verifies the redirect URI of the request is the one the configuration resolves now */
+    @Test
+    public void testRedirectUriResolvedForTheRequest() {
+        // given: request is for the OIDC provider of a named filter
+        config.setName("myFilter");
+        attributes.put(REGISTRATION_ID, "myFilter__" + REG_ID_OIDC);
+
+        // when: the Proxy Base URL changes after the customizer has been set up
+        System.setProperty("PROXY_BASE_URL", "https://proxy.example.com/geoserver");
+        try {
+            sut.accept(mockBuilder);
+        } finally {
+            System.clearProperty("PROXY_BASE_URL");
+        }
+
+        // then: the redirect URI follows it
+        Mockito.verify(mockBuilder)
+                .redirectUri("https://proxy.example.com/geoserver/web/login/oauth2/code/myFilter__oidc");
+    }
+
     /** verifies PKCE parameters are present when enabled for OIDC */
     @Test
     public void testPkceWithOidc() {

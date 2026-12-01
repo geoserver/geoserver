@@ -8,6 +8,7 @@ import static org.geoserver.security.filter.GeoServerLogoutFilter.LOGOUT_REDIREC
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.function.Supplier;
 import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInitiatedLogoutSuccessHandler;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.web.RedirectStrategy;
@@ -30,10 +31,29 @@ public class LogoutHandlerFactory {
      *     request attribute
      */
     public LogoutSuccessHandler create(ClientRegistrationRepository repo, String postLogoutRedirectUri) {
-        OidcClientInitiatedLogoutSuccessHandler handler = new OidcClientInitiatedLogoutSuccessHandler(repo);
-        handler.setPostLogoutRedirectUri(postLogoutRedirectUri);
-        handler.setRedirectStrategy(new GeoServerLogoutRedirectStrategy());
-        return handler;
+        return create(repo, () -> postLogoutRedirectUri);
+    }
+
+    /**
+     * @param repo client registration repository to look up the end_session_endpoint against; must not be null
+     * @param postLogoutRedirectUri provides, for every logout, the URI Spring will send to the IdP as the
+     *     {@code post_logout_redirect_uri}; it may provide null, in which case Spring falls back to its default
+     * @return a {@link LogoutSuccessHandler} that hands the resolved logout URL back to GeoServer's logout filter via
+     *     request attribute
+     */
+    public LogoutSuccessHandler create(ClientRegistrationRepository repo, Supplier<String> postLogoutRedirectUri) {
+        RedirectStrategy redirectStrategy = new GeoServerLogoutRedirectStrategy();
+        return (request, response, authentication) -> {
+            // Spring's handler takes a fixed URI, while ours may depend on the request (a Proxy Base URL built from
+            // its headers): set up a handler for the URI that applies to this logout.
+            OidcClientInitiatedLogoutSuccessHandler handler = new OidcClientInitiatedLogoutSuccessHandler(repo);
+            String uri = postLogoutRedirectUri.get();
+            if (uri != null) {
+                handler.setPostLogoutRedirectUri(uri);
+            }
+            handler.setRedirectStrategy(redirectStrategy);
+            handler.onLogoutSuccess(request, response, authentication);
+        };
     }
 
     /**

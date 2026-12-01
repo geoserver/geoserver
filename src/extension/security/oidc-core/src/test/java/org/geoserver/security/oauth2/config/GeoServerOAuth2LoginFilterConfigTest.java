@@ -13,12 +13,17 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import org.geoserver.config.util.XStreamPersister;
 import org.geoserver.config.util.XStreamPersisterFactory;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
  * Unit tests for {@link GeoServerOAuth2LoginFilterConfig}, specifically covering the fixes in GEOS-11994:
@@ -38,16 +43,23 @@ public class GeoServerOAuth2LoginFilterConfigTest {
     private static final String CONFIG_XML_FOOTER =
             "</org.geoserver.security.oauth2.config.GeoServerOAuth2LoginFilterConfig>\n";
 
+    private String testProxyBase;
+
     @Before
     public void setup() {
         // Ensure a clean state — no leftover system properties from other tests
-        System.clearProperty(GeoServerOAuth2LoginFilterConfig.OPENID_TEST_GS_PROXY_BASE);
+        testProxyBase = System.clearProperty(GeoServerOAuth2LoginFilterConfig.OPENID_TEST_GS_PROXY_BASE);
         System.clearProperty("PROXY_BASE_URL");
     }
 
     @After
     public void tearDown() {
-        System.clearProperty(GeoServerOAuth2LoginFilterConfig.OPENID_TEST_GS_PROXY_BASE);
+        // put back the base the build sets for the whole module: the test classes that run next count on it
+        if (testProxyBase != null) {
+            System.setProperty(GeoServerOAuth2LoginFilterConfig.OPENID_TEST_GS_PROXY_BASE, testProxyBase);
+        } else {
+            System.clearProperty(GeoServerOAuth2LoginFilterConfig.OPENID_TEST_GS_PROXY_BASE);
+        }
         System.clearProperty("PROXY_BASE_URL");
     }
 
@@ -86,6 +98,116 @@ public class GeoServerOAuth2LoginFilterConfigTest {
         GeoServerOAuth2LoginFilterConfig config = new GeoServerOAuth2LoginFilterConfig();
 
         assertEquals("https://proxy.example.com/geoserver/", config.getBaseRedirectUri());
+    }
+
+    /**
+     * A PROXY_BASE_URL made of request headers cannot be resolved without a request: the template must not come out as
+     * it is, the next source applies.
+     */
+    @Test
+    public void testProxyBaseUrlTemplate_notReturnedRaw() {
+        System.setProperty("PROXY_BASE_URL", "${X-Forwarded-Proto}://${X-Forwarded-Host}/geoserver");
+        System.setProperty(GeoServerOAuth2LoginFilterConfig.OPENID_TEST_GS_PROXY_BASE, "http://fallback/geoserver");
+        GeoServerOAuth2LoginFilterConfig config = new GeoServerOAuth2LoginFilterConfig();
+
+        assertEquals("http://fallback/geoserver/", config.getBaseRedirectUri());
+        assertEquals("http://fallback/geoserver/web/login/oauth2/code/oidc", config.getOidcRedirectUri());
+        assertEquals("http://fallback/geoserver/web/", config.getPostLogoutRedirectUri());
+    }
+
+    /** With a request, and nothing to resolve the template with, the URL of the request applies. */
+    @Test
+    public void testProxyBaseUrlTemplate_fallsBackToRequestUrl() {
+        System.setProperty("PROXY_BASE_URL", "${X-Forwarded-Proto}://${X-Forwarded-Host}/geoserver");
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setScheme("https");
+        request.setServerName("gs.example.com");
+        request.setServerPort(443);
+        request.setContextPath("/geoserver");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        try {
+            GeoServerOAuth2LoginFilterConfig config = new GeoServerOAuth2LoginFilterConfig();
+            assertEquals("https://gs.example.com/geoserver/", config.getBaseRedirectUri());
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+    }
+
+    @Test
+    public void testRedirectUri_byRegistrationId() {
+        System.setProperty(GeoServerOAuth2LoginFilterConfig.OPENID_TEST_GS_PROXY_BASE, "http://example/gs");
+        GeoServerOAuth2LoginFilterConfig config = new GeoServerOAuth2LoginFilterConfig();
+        config.setName("myFilter");
+
+        assertEquals(config.getOidcRedirectUri(), config.getRedirectUri("myFilter__oidc"));
+        assertEquals(config.getGoogleRedirectUri(), config.getRedirectUri("myFilter__google"));
+        assertEquals(config.getGitHubRedirectUri(), config.getRedirectUri("myFilter__gitHub"));
+        assertEquals(config.getMsRedirectUri(), config.getRedirectUri("myFilter__microsoft"));
+        assertEquals(config.getOidcRedirectUri(), config.getRedirectUri("oidc"));
+        assertNull(config.getRedirectUri("myFilter__unknown"));
+        assertNull(config.getRedirectUri(null));
+
+        // the registration of another filter, whose requests can come through this one
+        assertEquals("http://example/gs/web/login/oauth2/code/other__oidc", config.getRedirectUri("other__oidc"));
+        assertEquals("http://example/gs/web/login/oauth2/code/other__google", config.getRedirectUri("other__google"));
+        assertNull(config.getRedirectUri("other__unknown"));
+    }
+
+    /**
+     * A filter saved by a version that did not resolve the Proxy Base URL may hold its template as the base. With
+     * nothing else to go by, as when the filter is built at startup, the template must not be used.
+     */
+    @Test
+    public void testStoredBaseRedirectUriTemplate_notUsed() throws Exception {
+        String template = "${X-Forwarded-Proto}://${X-Forwarded-Host}/geoserver/";
+        GeoServerOAuth2LoginFilterConfig config = load(CONFIG_XML_HEADER
+                + "  <baseRedirectUri>" + template + "</baseRedirectUri>\n"
+                + "  <oidcEnabled>true</oidcEnabled>\n"
+                + CONFIG_XML_FOOTER);
+
+        assertNull(config.getBaseRedirectUri());
+        assertFalse(config.getOidcRedirectUri().contains("${"));
+        assertFalse(config.getGoogleRedirectUri().contains("${"));
+
+        // a stored URL is still the fallback
+        config = load(CONFIG_XML_HEADER
+                + "  <baseRedirectUri>https://stored.example.org/geoserver/</baseRedirectUri>\n"
+                + CONFIG_XML_FOOTER);
+        assertEquals("https://stored.example.org/geoserver/", config.getBaseRedirectUri());
+    }
+
+    /** What a request may contribute as the public URL of GeoServer: an http or https URL, and nothing more. */
+    @Test
+    public void testIsPublicUrl() {
+        for (String url : List.of(
+                "http://localhost:8080/geoserver/",
+                "https://gs.example.org/geoserver",
+                "HTTPS://GS.Example.org",
+                "https://my_host.internal:8443/a/b%20c/",
+                "https://10.0.0.1/geoserver//",
+                "https://[2001:db8::1]:8443/geoserver/")) {
+            assertTrue(url, GeoServerOAuth2LoginFilterConfig.isPublicUrl(url));
+        }
+        for (String url : Arrays.asList(
+                null,
+                "",
+                "/geoserver/",
+                "gs.example.org/geoserver",
+                "ftp://gs.example.org/geoserver",
+                "javascript://alert(1)/geoserver",
+                "https:///geoserver/",
+                "https://user:password@gs.example.org/geoserver",
+                "https://gs.example.org/geoserver?a=b",
+                "https://gs.example.org#fragment/geoserver",
+                "https://gs.example.org, internal.example.org/geoserver",
+                "https://gs{0}.example.org/geoserver",
+                "https://gs example.org/geoserver",
+                "https://gs.example.org/geo\r\nserver",
+                "https://gs.example.org/a%zz",
+                "https://${X-Forwarded-Host}/geoserver",
+                "${X-Forwarded-Proto}://${X-Forwarded-Host}/geoserver")) {
+            assertFalse(url, GeoServerOAuth2LoginFilterConfig.isPublicUrl(url));
+        }
     }
 
     /** PROXY_BASE_URL should have a trailing slash appended if missing. */

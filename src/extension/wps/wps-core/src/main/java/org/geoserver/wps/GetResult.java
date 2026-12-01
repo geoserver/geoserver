@@ -5,6 +5,7 @@
  */
 package org.geoserver.wps;
 
+import org.geoserver.platform.ServiceException;
 import org.geoserver.platform.resource.Resource;
 import org.geoserver.platform.resource.Resource.Type;
 import org.geoserver.wps.resource.WPSResourceManager;
@@ -21,12 +22,14 @@ public class GetResult {
         // otherwise check for a stored response
         Resource output = resourceManager.getOutputResource(request.getExecutionId(), request.getOutputId());
         if (output == null || output.getType() == Type.UNDEFINED) {
-            throw new WPSException("Unknown output "
-                    + request.getOutputId()
-                    + " for execution id "
-                    + request.getExecutionId()
-                    + ", either the execution was never submitted or too much time "
-                    + "elapsed since the process completed");
+            throw new WPSException(
+                    ServiceException.INVALID_PARAMETER_VALUE,
+                    "Unknown output "
+                            + request.getOutputId()
+                            + " for execution id "
+                            + request.getExecutionId()
+                            + ", either the execution was never submitted or too much time "
+                            + "elapsed since the process completed");
         }
         return output;
     }

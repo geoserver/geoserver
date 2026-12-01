@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import org.apache.commons.io.IOUtils;
 import org.geoserver.ows.Response;
 import org.geoserver.platform.Operation;
+import org.geoserver.platform.ServiceException;
 import org.geoserver.platform.resource.Resource;
 import org.geoserver.platform.resource.Resource.Type;
 import org.geoserver.wps.GetExecutionResultType;
@@ -49,12 +50,14 @@ public class StoredResourceResponse extends Response {
         } else if (request instanceof GetExecutionResultType ger) {
             Resource mimeResource = manager.getOutputResource(ger.getExecutionId(), ger.getOutputId() + ".mime");
             if (mimeResource == null || mimeResource.getType() == Type.UNDEFINED) {
-                throw new WPSException("Unknown output "
-                        + ger.getOutputId()
-                        + " for execution id "
-                        + ger.getExecutionId()
-                        + ", either the execution was never submitted or too much time "
-                        + "elapsed since the process completed");
+                throw new WPSException(
+                        ServiceException.INVALID_PARAMETER_VALUE,
+                        "Unknown output "
+                                + ger.getOutputId()
+                                + " for execution id "
+                                + ger.getExecutionId()
+                                + ", either the execution was never submitted or too much time "
+                                + "elapsed since the process completed");
             }
             try (InputStream input = mimeResource.in()) {
                 String mimeType = IOUtils.toString(input, StandardCharsets.UTF_8);

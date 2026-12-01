@@ -46,6 +46,17 @@ The WPS JDBC extension is a WPS status storage for asynchronous requests. Main a
 
 3.  Restart GeoServer
 
+## Indexes on the status table
+
+When GeoServer creates the `status` table on first start, it also indexes the `processId` and `lastUpdated` columns. Status lookups use the first index, and the cleanup of expired statuses uses the second.
+
+A `status` table from an older GeoServer release lacks these indexes. Adding them by hand takes two statements, for example on PostgreSQL:
+
+``` sql
+CREATE INDEX "status_processId_idx" ON status ("processId");
+CREATE INDEX "status_lastUpdated_idx" ON status ("lastUpdated");
+```
+
 ## Share the WPS Execution Directory among the cluster nodes
 
 Typically the WPS JDBC plugin is useful when setting up a GeoServer cluster.

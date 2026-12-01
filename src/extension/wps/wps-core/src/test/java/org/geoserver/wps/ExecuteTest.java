@@ -13,9 +13,15 @@ import static org.geoserver.data.test.MockData.PRIMITIVEGEOFEATURE;
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import jakarta.servlet.Filter;
@@ -27,12 +33,14 @@ import java.net.URL;
 import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -60,8 +68,10 @@ import org.geoserver.util.EntityResolverProvider;
 import org.geoserver.wps.executor.ExecutionStatus;
 import org.geoserver.wps.executor.ProcessState;
 import org.geoserver.wps.executor.ProcessStatusTracker;
+import org.geoserver.wps.executor.WPSExecutionManager;
 import org.geoserver.wps.resource.ProcessArtifactsStore;
 import org.geoserver.wps.resource.WPSResourceManager;
+import org.geotools.api.data.Query;
 import org.geotools.api.feature.simple.SimpleFeature;
 import org.geotools.api.feature.simple.SimpleFeatureType;
 import org.geotools.data.collection.ListFeatureCollection;
@@ -1595,6 +1605,145 @@ public class ExecuteTest extends WPSTestSupport {
         for (Resource r : executionResources) {
             assertNotEquals(executionId, r.name());
         }
+    }
+
+    /** The heartbeat keeps updating an execution that reports no progress, as long as it runs */
+    @Test
+    public void testHeartbeat() throws Exception {
+        WPSExecutionManager manager = GeoServerExtensions.bean(WPSExecutionManager.class, applicationContext);
+        manager.setHeartbeatDelay(50);
+        try {
+            String statusLocation = submitMonkey("x3");
+            String executionId =
+                    (String) KvpUtils.parseQueryString(statusLocation).get("executionId");
+
+            assertHeartbeat(executionId);
+
+            MonkeyProcess.exit("x3", collectionOfThings(), true);
+            assertXpathExists("//wps:ProcessSucceeded", waitForProcessEnd(statusLocation, 60));
+        } finally {
+            resetHeartbeatDelay(manager);
+        }
+    }
+
+    @Test
+    public void testHeartbeatSynchronous() throws Exception {
+        WPSExecutionManager manager = GeoServerExtensions.bean(WPSExecutionManager.class, applicationContext);
+        manager.setHeartbeatDelay(50);
+        try {
+            String request = "wps?service=WPS&version=1.0.0&request=Execute&Identifier=gs:Monkey&DataInputs="
+                    + urlEncode("id=x4");
+            CompletableFuture<Document> response = CompletableFuture.supplyAsync(() -> getAsDOMUnchecked(request));
+            ProcessStatusTracker statusTracker =
+                    GeoServerExtensions.bean(ProcessStatusTracker.class, applicationContext);
+            String executionId =
+                    await().atMost(5, SECONDS).until(() -> synchronousExecutionId(statusTracker), notNullValue());
+
+            assertHeartbeat(executionId);
+
+            MonkeyProcess.exit("x4", collectionOfThings(), false);
+            assertXpathExists("//wps:ProcessSucceeded", response.get(60, SECONDS));
+        } finally {
+            resetHeartbeatDelay(manager);
+        }
+    }
+
+    /** A new heartbeat delay takes effect with a beat at once, not after a full delay */
+    @Test
+    public void testHeartbeatFirstBeat() throws Exception {
+        WPSExecutionManager manager = GeoServerExtensions.bean(WPSExecutionManager.class, applicationContext);
+        ProcessStatusTracker statusTracker = GeoServerExtensions.bean(ProcessStatusTracker.class, applicationContext);
+        try {
+            String statusLocation = submitMonkey("x6");
+            String executionId =
+                    (String) KvpUtils.parseQueryString(statusLocation).get("executionId");
+            // the start updates the status too, so wait for it before taking the reference time
+            awaitRunning(statusTracker, executionId);
+            Date before = lastUpdated(statusTracker, executionId);
+
+            manager.setHeartbeatDelay(60 * 60 * 1000);
+
+            await().atMost(5, SECONDS).until(() -> lastUpdated(statusTracker, executionId), greaterThan(before));
+            MonkeyProcess.exit("x6", collectionOfThings(), true);
+            assertXpathExists("//wps:ProcessSucceeded", waitForProcessEnd(statusLocation, 60));
+        } finally {
+            resetHeartbeatDelay(manager);
+        }
+    }
+
+    /** An execution whose status expired stops at its next progress, and leaves neither status nor files behind */
+    @Test
+    public void testExpiredDuringExecution() throws Exception {
+        ProcessStatusTracker statusTracker = GeoServerExtensions.bean(ProcessStatusTracker.class, applicationContext);
+        String statusLocation = submitMonkey("x7");
+        String executionId = (String) KvpUtils.parseQueryString(statusLocation).get("executionId");
+        awaitRunning(statusTracker, executionId);
+        assertThat(executionResourceNames(), hasItem(executionId));
+
+        // the cleanup removes the status of a running execution whose heartbeat stopped
+        statusTracker.remove(executionId);
+        MonkeyProcess.progress("x7", 50f, true);
+
+        await().atMost(20, SECONDS).until(this::executionResourceNames, not(hasItem(executionId)));
+        assertNull(statusTracker.getStatus(executionId));
+    }
+
+    private List<String> executionResourceNames() {
+        WPSResourceManager resources = GeoServerExtensions.bean(WPSResourceManager.class, applicationContext);
+        return resources.getArtifactsStore().listExecutionResourcess().stream()
+                .map(Resource::name)
+                .toList();
+    }
+
+    private static void awaitRunning(ProcessStatusTracker statusTracker, String executionId) {
+        await().atMost(5, SECONDS)
+                .until(() -> statusTracker.getStatus(executionId).getPhase(), equalTo(ProcessState.RUNNING));
+    }
+
+    /** A zero resource expiration timeout, which the admin page allows, sets a zero heartbeat delay without failing */
+    @Test
+    public void testHeartbeatZeroDelay() {
+        WPSExecutionManager manager = GeoServerExtensions.bean(WPSExecutionManager.class, applicationContext);
+        try {
+            manager.setHeartbeatDelay(0);
+        } finally {
+            resetHeartbeatDelay(manager);
+        }
+    }
+
+    private Document getAsDOMUnchecked(String request) {
+        try {
+            return getAsDOM(request);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private static String synchronousExecutionId(ProcessStatusTracker statusTracker) {
+        return statusTracker.getStore().list(Query.ALL).stream()
+                .filter(status -> !status.isAsynchronous() && status.getCompletionTime() == null)
+                .filter(status -> "Monkey".equals(status.getProcessName().getLocalPart()))
+                .map(ExecutionStatus::getExecutionId)
+                .findFirst()
+                .orElse(null);
+    }
+
+    /** Waits for two heartbeats. The monkey waits for commands, so only the heartbeat updates the status. */
+    private void assertHeartbeat(String executionId) {
+        ProcessStatusTracker statusTracker = GeoServerExtensions.bean(ProcessStatusTracker.class, applicationContext);
+        Date first = lastUpdated(statusTracker, executionId);
+        await().atMost(5, SECONDS).until(() -> lastUpdated(statusTracker, executionId), greaterThan(first));
+        Date second = lastUpdated(statusTracker, executionId);
+        await().atMost(5, SECONDS).until(() -> lastUpdated(statusTracker, executionId), greaterThan(second));
+    }
+
+    private static Date lastUpdated(ProcessStatusTracker statusTracker, String executionId) {
+        return statusTracker.getStatus(executionId).getLastUpdated();
+    }
+
+    private void resetHeartbeatDelay(WPSExecutionManager manager) {
+        int expirationTimeout = getGeoServer().getService(WPSInfo.class).getResourceExpirationTimeout() * 1000;
+        manager.setHeartbeatDelay(expirationTimeout / 4);
     }
 
     @Test

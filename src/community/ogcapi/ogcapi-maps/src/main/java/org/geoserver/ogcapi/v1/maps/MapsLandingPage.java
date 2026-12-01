@@ -53,7 +53,8 @@ public class MapsLandingPage extends AbstractLandingPageDocument {
         if (conf.datasetMap(wms)) {
             List<PublishedInfo> collections =
                     DatasetCollections.mappable(catalog, MapsSettings.defaultCollections(wms));
-            this.extent = new CollectionExtents(datasetBounds(collections), null);
+            ReferencedEnvelope bounds = datasetBounds(collections);
+            this.extent = bounds == null ? null : new CollectionExtents(bounds, null);
             String href = ResponseUtils.buildURL(
                     APIRequestInfo.get().getBaseURL(), "ogc/maps/v1/map", null, URLMangler.URLType.SERVICE);
             addLink(new Link(href, CollectionDocument.REL_MAP, null, "Dataset map", "map"));
@@ -86,7 +87,7 @@ public class MapsLandingPage extends AbstractLandingPageDocument {
         }
     }
 
-    /** The extent of the dataset map contents, absent when dataset maps are disabled. */
+    /** The extent of the dataset map contents, absent when dataset maps are disabled or nothing has bounds. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public CollectionExtents getExtent() {
         return extent;

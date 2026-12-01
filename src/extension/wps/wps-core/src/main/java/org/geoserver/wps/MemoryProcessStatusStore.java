@@ -7,6 +7,7 @@ package org.geoserver.wps;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Date;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -143,6 +144,18 @@ public class MemoryProcessStatusStore implements ProcessStatusStore {
     @Override
     public ExecutionStatus get(String executionId) {
         return statuses.get(executionId);
+    }
+
+    @Override
+    public void touch(String executionId) {
+        statuses.computeIfPresent(executionId, (id, status) -> {
+            if (status.getPhase().isExecutionCompleted()) {
+                return status;
+            }
+            ExecutionStatus touched = new ExecutionStatus(status);
+            touched.setLastUpdated(new Date());
+            return touched;
+        });
     }
 
     @Override

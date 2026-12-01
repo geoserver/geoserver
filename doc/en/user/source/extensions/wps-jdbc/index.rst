@@ -43,6 +43,18 @@ Configuring the WPS JDBC properties
 
 #. Restart GeoServer
 
+Indexes on the status table
+---------------------------
+
+When GeoServer creates the ``status`` table on first start, it also indexes the ``processId`` and ``lastUpdated`` columns. Status lookups use the first index, and the cleanup of expired statuses uses the second.
+
+A ``status`` table from an older GeoServer release lacks these indexes. Adding them by hand takes two statements, for example on PostgreSQL:
+
+.. code-block:: sql
+
+    CREATE INDEX "status_processId_idx" ON status ("processId");
+    CREATE INDEX "status_lastUpdated_idx" ON status ("lastUpdated");
+
 Share the WPS Execution Directory among the cluster nodes
 ---------------------------------------------------------
 

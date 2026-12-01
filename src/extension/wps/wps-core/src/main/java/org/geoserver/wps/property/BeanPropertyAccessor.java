@@ -5,7 +5,8 @@
 package org.geoserver.wps.property;
 
 import java.lang.reflect.InvocationTargetException;
-import org.apache.commons.beanutils.BeanUtils;
+import org.apache.commons.beanutils.ConvertUtils;
+import org.apache.commons.beanutils.PropertyUtils;
 import org.geoserver.wps.WPSException;
 import org.geotools.filter.expression.PropertyAccessor;
 import org.geotools.util.Converters;
@@ -23,15 +24,16 @@ public class BeanPropertyAccessor implements PropertyAccessor {
     public <T> T get(Object object, String xpath, Class<T> target) throws IllegalArgumentException {
         Object value;
         try {
-            value = BeanUtils.getProperty(object, xpath);
+            value = PropertyUtils.getProperty(object, xpath);
         } catch (IllegalAccessException | InvocationTargetException | NoSuchMethodException e) {
             throw new WPSException("Failed to retrieve property " + xpath + " in " + object, e);
         }
         if (target != null) {
             return Converters.convert(value, target);
-        } else {
-            return (T) value;
         }
+        // without a target, return the text of the value, so that Name and enum properties
+        // match string literals, for example phase = 'RUNNING'
+        return (T) ConvertUtils.convert(value);
     }
 
     @Override

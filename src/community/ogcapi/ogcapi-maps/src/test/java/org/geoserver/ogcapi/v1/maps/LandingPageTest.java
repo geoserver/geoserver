@@ -9,6 +9,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 
 import com.jayway.jsonpath.DocumentContext;
+import java.util.List;
+import org.geoserver.data.test.SystemTestData;
 import org.geoserver.ogcapi.Link;
 import org.geoserver.platform.Service;
 import org.geotools.util.Version;
@@ -19,6 +21,14 @@ import org.junit.Test;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 public class LandingPageTest extends MapsTestSupport {
+
+    private static final String EMPTY_WORKSPACE = "empty";
+
+    @Override
+    protected void onSetUp(SystemTestData testData) throws Exception {
+        super.onSetUp(testData);
+        testData.addWorkspace(EMPTY_WORKSPACE, "http://www.geoserver.org/empty", getCatalog());
+    }
 
     @Test
     public void testServiceDescriptor() {
@@ -60,6 +70,12 @@ public class LandingPageTest extends MapsTestSupport {
     public void testLandingPageJSON() throws Exception {
         DocumentContext json = getAsJSONPath("ogc/maps/v1?f=json", 200);
         checkJSONLandingPage(json);
+    }
+
+    @Test
+    public void testLandingPageWithoutData() throws Exception {
+        DocumentContext json = getAsJSONPath(EMPTY_WORKSPACE + "/ogc/maps/v1?f=json", 200);
+        assertEquals(List.of(), json.read("$..extent"));
     }
 
     @Test

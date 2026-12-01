@@ -4,21 +4,16 @@
  */
 package org.geoserver.wps.jdbc;
 
-import java.util.Properties;
+import java.io.IOException;
+import java.util.Map;
+import org.geotools.api.data.DataStore;
+import org.geotools.api.data.DataStoreFinder;
 
 public class GeoPkgJDBCStatusStoreTest extends AbstractJDBCStatusStoreTest {
 
     @Override
-    String getFixtureId() {
-        return "wps-geopkg";
-    }
-
-    @Override
-    protected Properties getFixture() {
-        Properties fixture = new Properties();
-        fixture.put("database", "target/wps-store");
-        fixture.put("dbtype", "geopkg");
-        fixture.put("read_only", "false");
-        return fixture;
+    protected DataStore createDataStore() throws IOException {
+        return DataStoreFinder.getDataStore(
+                Map.of("database", "target/wps-store", "dbtype", "geopkg", "read_only", "false"));
     }
 }

@@ -170,7 +170,7 @@ The standard parameters for the GetFeatureInfo operation are:
 | `y` or `j` | Yes | Y ordinate of query point on map, in pixels. 0 is the top. `j` is the parameter key used in WMS 1.3.0. |
 | `exceptions` | No | Format in which to report exceptions. The default value is `application/vnd.ogc.se_xml`. |
 
-**Note:** If you are sending a GetFeatureInfo request against a layergroup, all the layers in that layergroup must be set as "Queryable" to get a result (See [WMS Settings on Layers page](../../data/webadmin/layers.md#data_webadmin_layers_edit_data))
+**Note:** If you are sending a GetFeatureInfo request against a layergroup, all the layers in that layergroup must be set as "Queryable" to get a result (See [WMS Layer Settings on Layers page](../../data/webadmin/layers.md#data_webadmin_layers_wms_layer_settings))
 
 GeoServer supports a number of output formats for the `GetFeatureInfo` response. Server-styled HTML is the most commonly-used format. For maximum control and customisation the client should use GML3 and style the raw data itself. The supported formats are:
 

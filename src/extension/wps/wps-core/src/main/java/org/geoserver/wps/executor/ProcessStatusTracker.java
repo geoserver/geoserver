@@ -5,7 +5,9 @@
 package org.geoserver.wps.executor;
 
 import java.util.Date;
+import java.util.Set;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 import org.geoserver.platform.ExtensionPriority;
 import org.geoserver.platform.GeoServerExtensions;
 import org.geoserver.wps.MemoryProcessStatusStore;
@@ -13,6 +15,7 @@ import org.geoserver.wps.ProcessEvent;
 import org.geoserver.wps.ProcessListener;
 import org.geoserver.wps.ProcessStatusStore;
 import org.geoserver.wps.WPSException;
+import org.geotools.api.data.Query;
 import org.geotools.api.filter.Filter;
 import org.geotools.api.filter.FilterFactory;
 import org.geotools.api.filter.Not;
@@ -134,6 +137,12 @@ public class ProcessStatusTracker implements ApplicationContextAware, ProcessLis
         // a Date literal, as some stores misread a text one
         Filter lastUpdatedExpired = FF.before(FF.property("lastUpdated"), FF.literal(new Date(expirationThreshold)));
         store.remove(FF.and(lastUpdatedNotNull, lastUpdatedExpired));
+    }
+
+    /** Returns the ids of the executions that have not completed yet, on any node of the cluster */
+    public Set<String> getRunningExecutionIds() {
+        Query running = new Query(null, FF.isNull(FF.property("completionTime")));
+        return store.list(running).stream().map(ExecutionStatus::getExecutionId).collect(Collectors.toSet());
     }
 
     public ProcessStatusStore getStore() {

@@ -4,10 +4,18 @@
  */
 package org.geoserver.wps.jdbc;
 
+import java.io.IOException;
+import org.geoserver.test.PostGISTestResource;
+import org.geotools.api.data.DataStore;
+import org.junit.ClassRule;
+
 public class PostgisJDBCStatusStoreTest extends AbstractJDBCStatusStoreTest {
 
+    @ClassRule
+    public static final PostGISTestResource postgis = new PostGISTestResource();
+
     @Override
-    String getFixtureId() {
-        return "wps-postgis";
+    protected DataStore createDataStore() throws IOException {
+        return postgis.createDataStore();
     }
 }

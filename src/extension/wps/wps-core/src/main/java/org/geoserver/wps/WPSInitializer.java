@@ -125,7 +125,8 @@ public class WPSInitializer implements GeoServerReinitializer {
             expirationTimeout = 5 * 60 * 1000;
         }
         cleaner.setExpirationDelay(expirationTimeout);
-        executionManager.setHeartbeatDelay(expirationTimeout / 2);
+        // keeps a running execution through a stall of up to 3/4 of the timeout, such as a database outage
+        executionManager.setHeartbeatDelay(expirationTimeout / 4);
 
         // the max number of synch proceesses
         int defaultMaxProcesses = Runtime.getRuntime().availableProcessors() * 2;

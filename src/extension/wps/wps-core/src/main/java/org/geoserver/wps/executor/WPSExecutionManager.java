@@ -295,8 +295,13 @@ public class WPSExecutionManager implements ApplicationContextAware, Application
             if (heartbeatTimer != null) {
                 heartbeatTimer.cancel();
             }
-            heartbeatTimer = new Timer();
-            heartbeatTimer.schedule(new HeartbeatTask(), heartbeatDelay);
+            // a zero resource expiration timeout gives a zero delay, which a periodic Timer rejects
+            if (heartbeatDelay > 0) {
+                heartbeatTimer = new Timer("wps-heartbeat", true);
+                // Beat at once: when the heartbeat was off, a running execution can have a last update older than
+                // the expiration timeout, and the cleaner would remove its status before a delayed first beat.
+                heartbeatTimer.schedule(new HeartbeatTask(), 0, heartbeatDelay);
+            }
         }
     }
 
@@ -315,6 +320,9 @@ public class WPSExecutionManager implements ApplicationContextAware, Application
             }
         } else if (event instanceof ContextClosedEvent) {
             executors.shutdownNow();
+            if (heartbeatTimer != null) {
+                heartbeatTimer.cancel();
+            }
         }
     }
 
@@ -392,21 +400,24 @@ public class WPSExecutionManager implements ApplicationContextAware, Application
 
         @Override
         public ExecuteResponseType call() {
-            if (transfer != null) {
+            // every local execution, synchronous or not, gets the heartbeat that keeps its status from expiring
+            localProcesses.put(status.getExecutionId(), notifier);
+            try {
+                if (transfer == null) {
+                    return execute();
+                }
                 try {
                     transfer.apply();
-                    localProcesses.put(status.getExecutionId(), notifier);
                     return execute();
                 } finally {
-                    localProcesses.remove(status.getExecutionId());
                     try {
                         transfer.cleanup();
                     } finally {
                         resourceManager.finished(status.getExecutionId());
                     }
                 }
-            } else {
-                return execute();
+            } finally {
+                localProcesses.remove(status.getExecutionId());
             }
         }
 
@@ -564,7 +575,12 @@ public class WPSExecutionManager implements ApplicationContextAware, Application
         @Override
         public void run() {
             for (String executionId : localProcesses.keySet()) {
-                statusTracker.touch(executionId);
+                // catch the exception so that the Timer thread does not get killed, or the heartbeats will stop running
+                try {
+                    statusTracker.touch(executionId);
+                } catch (Exception e) {
+                    LOGGER.log(Level.WARNING, "Failed to update the heartbeat of execution " + executionId, e);
+                }
             }
         }
     }

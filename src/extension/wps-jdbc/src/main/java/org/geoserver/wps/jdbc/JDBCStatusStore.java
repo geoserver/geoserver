@@ -51,6 +51,8 @@ import org.geotools.feature.simple.SimpleFeatureBuilder;
 import org.geotools.feature.simple.SimpleFeatureTypeBuilder;
 import org.geotools.filter.text.cql2.CQLException;
 import org.geotools.filter.text.ecql.ECQL;
+import org.geotools.jdbc.Index;
+import org.geotools.jdbc.JDBCDataStore;
 import org.geotools.util.Converters;
 import org.geotools.util.logging.Logging;
 import org.geotools.wps.WPS;
@@ -68,6 +70,8 @@ public class JDBCStatusStore implements ProcessStatusStore {
     private static final String STACKTRACESEPERATOR = "/";
 
     static final Logger LOGGER = Logging.getLogger(JDBCStatusStore.class);
+
+    private static final FilterFactory FF = CommonFactoryFinder.getFilterFactory();
 
     static final Wps10Factory WPSFACTORY = Wps10Factory.eINSTANCE;
 
@@ -159,6 +163,12 @@ public class JDBCStatusStore implements ProcessStatusStore {
                 LOGGER.fine("creating new DB table for statuses");
                 statuses.createSchema(schema);
                 storeSchema = lookupStatusSchema();
+                // Create indexes on the search columns. The store should always be a JDBCDataStore,
+                // but let's be defensive and check anyway.
+                if (statuses instanceof JDBCDataStore jdbc) {
+                    createIndex(jdbc, storeSchema, PROCESS_ID);
+                    createIndex(jdbc, storeSchema, LASTUPDATE);
+                }
             }
 
             // do we need any mapping?
@@ -166,6 +176,30 @@ public class JDBCStatusStore implements ProcessStatusStore {
             mappingDefinitions = buildDefinitions(storeSchema, schema);
         } catch (IOException e) {
             throw new WPSException("Failed to setup the underlying store", e);
+        }
+    }
+
+    /**
+     * Indexes the column of the attribute. A failure is only logged, as the store works without indexes, only slower
+     */
+    private void createIndex(JDBCDataStore jdbc, SimpleFeatureType storeSchema, String attribute) {
+        String typeName = storeSchema.getTypeName();
+        try {
+            // The index needs the column name, which can differ in case from the attribute name:
+            // Oracle, for example, turns lastUpdated into LASTUPDATED.
+            String column = storeSchema.getAttributeDescriptors().stream()
+                    .map(AttributeDescriptor::getLocalName)
+                    .filter(attribute::equalsIgnoreCase)
+                    .findFirst()
+                    .orElseThrow(() ->
+                            new IOException("No column matches attribute " + attribute + " in table " + typeName));
+            jdbc.createIndex(new Index(typeName, typeName + "_" + column + "_idx", false, column));
+        } catch (IOException e) {
+            LOGGER.log(
+                    Level.WARNING,
+                    "Failed to index attribute " + attribute + " of table " + typeName
+                            + ", see the WPS JDBC documentation to create the index by hand",
+                    e);
         }
     }
 
@@ -256,6 +290,19 @@ public class JDBCStatusStore implements ProcessStatusStore {
             return stat;
         } catch (IOException | CQLException e) {
             throw new WPSException("Failed to get execution status " + executionId, e);
+        }
+    }
+
+    @Override
+    public void touch(String executionId) {
+        // Refresh lastUpdated only for an execution that has not completed yet.
+        // One UPDATE checks and writes, so it cannot overwrite a completion saved meanwhile by another thread or node.
+        Filter running =
+                FF.and(FF.equals(FF.property(PROCESS_ID), FF.literal(executionId)), FF.isNull(FF.property(COMPLETION)));
+        try {
+            getStatusFeatureStore().modifyFeatures(LASTUPDATE, new Timestamp(System.currentTimeMillis()), running);
+        } catch (IOException e) {
+            throw new WPSException("Failed to update the last updated time of execution " + executionId, e);
         }
     }
 

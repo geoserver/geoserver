@@ -32,7 +32,7 @@ Execution settings:
 
 Resource settings:
 
-  * *Resource expiration timeout*: number of seconds the result of a asynchronous execution will be kept available on disk for user to retrieve. Once this time is expired these resources will be eligible for clearing (which happens at regular intervals).
+  * *Resource expiration timeout*: number of seconds the result of a asynchronous execution will be kept available on disk for user to retrieve. Once this time is expired these resources will be eligible for clearing (which happens at regular intervals). The same timeout applies to an execution that stops without completing, for example because its GeoServer node shut down. GeoServer removes its status and resources once the timeout has passed since its last update. In a cluster, stop all the nodes before starting any of them on the new version: an older node refreshes a running execution only when the process reports progress, so a newer node can remove the status of a long execution that reports none.
   * *Resource storage directory*: where on disk the input, temporary and output resources associated to a certain process will be kept. By default it will be the ``temp/wps`` directory inside the GeoServer data directory
   * *External output directory*: Some processes allow execution outputs to be stored in an external output directory (not subject to ``Resource expiration timeout``). To enable this functionality provide a path to external storage with the understanding that you are responsible for managing the contents of this folder. Leave empty to disable writing outside of the resource storage.
   

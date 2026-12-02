@@ -7,6 +7,10 @@ package org.geoserver.catalog.impl;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.text.ParseException;
@@ -22,13 +26,21 @@ import java.util.TimeZone;
 import java.util.TreeSet;
 import org.geoserver.catalog.util.ReaderDimensionsAccessor;
 import org.geotools.api.coverage.grid.Format;
+import org.geotools.api.data.Query;
+import org.geotools.api.feature.simple.SimpleFeatureType;
 import org.geotools.api.parameter.GeneralParameterValue;
 import org.geotools.coverage.grid.GridCoverage2D;
 import org.geotools.coverage.grid.io.AbstractGridCoverage2DReader;
+import org.geotools.coverage.grid.io.DefaultDimensionDescriptor;
+import org.geotools.coverage.grid.io.GranuleSource;
 import org.geotools.coverage.grid.io.GridCoverage2DReader;
+import org.geotools.coverage.grid.io.StructuredGridCoverage2DReader;
+import org.geotools.data.DataUtilities;
+import org.geotools.data.collection.ListFeatureCollection;
 import org.geotools.util.DateRange;
 import org.geotools.util.NumberRange;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 
 public class ReaderDimensionAccessorTest {
 
@@ -231,5 +243,24 @@ public class ReaderDimensionAccessorTest {
         assertFalse(accessor.hasAnyElevation(Arrays.asList(rangeMid)));
         NumberRange<Double> rangeAfter = new NumberRange<>(Double.class, 23d, 27d);
         assertFalse(accessor.hasAnyElevation(Arrays.asList(rangeAfter)));
+    }
+
+    @Test
+    public void testHasAnyTimeStructuredSingleGranule() throws Exception {
+        StructuredGridCoverage2DReader reader = mock(StructuredGridCoverage2DReader.class);
+        GranuleSource granules = mock(GranuleSource.class);
+        SimpleFeatureType schema = DataUtilities.createType("test", "time:java.util.Date");
+        when(reader.getGridCoverageNames()).thenReturn(new String[] {"test"});
+        when(reader.getDimensionDescriptors("test"))
+                .thenReturn(List.of(new DefaultDimensionDescriptor("TIME", "ISO8601", "", "time", null)));
+        when(reader.getGranules("test", true)).thenReturn(granules);
+        when(granules.getSchema()).thenReturn(schema);
+        when(granules.getGranules(any())).thenReturn(new ListFeatureCollection(schema));
+
+        new ReaderDimensionsAccessor(reader).hasAnyTime(List.of(new Date()));
+        // an existence check, the catalog need not return more
+        ArgumentCaptor<Query> query = ArgumentCaptor.forClass(Query.class);
+        verify(granules).getGranules(query.capture());
+        assertEquals(1, query.getValue().getMaxFeatures());
     }
 }

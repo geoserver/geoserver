@@ -16,14 +16,14 @@ import tools.jackson.databind.node.ObjectNode;
  */
 public interface PgStacFacade {
 
-    /** Runs an item search, the request being a STAC search body; returns the page as a FeatureCollection. */
-    ObjectNode search(ObjectNode request) throws IOException;
+    /** Runs an item search; returns the page as a FeatureCollection. The request may be changed. */
+    SearchPage search(SearchRequest request) throws IOException;
 
     /** The collection, or null if there is no such collection. */
     ObjectNode getCollection(String id) throws IOException;
 
-    /** Runs a collection search, the request being a STAC search body; returns the page of collections. */
-    ObjectNode collectionSearch(ObjectNode request) throws IOException;
+    /** Runs a collection search; returns the page of collections. The request may be changed. */
+    SearchPage collectionSearch(SearchRequest request) throws IOException;
 
     /** The item, or null if there is no such item. */
     ObjectNode getItem(String collectionId, String itemId) throws IOException;
@@ -59,10 +59,16 @@ public interface PgStacFacade {
     void createCollection(ObjectNode collection) throws IOException;
 
     /**
-     * Keeps the stored {@link GeoServerMetadata} entries the payload does not carry; read and write are not atomic, so
-     * concurrent updates of the same collection follow last-write-wins.
+     * Keeps the stored {@link StacDocument#GEOSERVER} entries the payload does not carry; read and write are not
+     * atomic, so concurrent updates of the same collection follow last-write-wins.
      */
     void updateCollection(ObjectNode collection) throws IOException;
+
+    /**
+     * Sets the given summaries, keeping the other stored ones, and recomputes the extent from the items, kept as stored
+     * when the collection has none; needs no transactions enabled. Fails with a 404 if the collection does not exist.
+     */
+    void refreshCollection(String id, ObjectNode summaries) throws IOException;
 
     /** Deletes the collection with all its items; fails with a 404 if it does not exist. */
     void deleteCollection(String id) throws IOException;
@@ -71,8 +77,8 @@ public interface PgStacFacade {
     void createItem(ObjectNode item) throws IOException;
 
     /**
-     * Keeps the stored {@link GeoServerMetadata} entries the payload does not carry, matching assets by key; read and
-     * write are not atomic, so concurrent updates of the same item follow last-write-wins.
+     * Keeps the stored {@link StacDocument#GEOSERVER} entries the payload does not carry, matching assets by key; read
+     * and write are not atomic, so concurrent updates of the same item follow last-write-wins.
      */
     void updateItem(ObjectNode item) throws IOException;
 

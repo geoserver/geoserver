@@ -36,7 +36,7 @@ The search accepts the usual STAC parameters, both as `GET` query parameters and
 - `collections`, `ids`, `bbox`, `intersects`, `datetime` and `limit`;
 - `filter`, `filter-lang` and `filter-crs`, for CQL2 filtering;
 - `sortby`, for example `sortby=-properties.datetime`;
-- `fields`, to include or exclude members of the returned items, for example `fields=id,-assets`.
+- `fields`, to include or exclude members of the returned items, for example `fields=-assets` to leave out the assets, or `fields=id,properties.datetime` to return only these members.
 
 For example:
 
@@ -54,7 +54,7 @@ Filters can be written in CQL2 text (`filter-lang=cql2-text`, the default for `G
 
 It is to be noted that:
 
-- Functions and arithmetic are not supported, and are refused with a `400` error.
+- Functions, arithmetic and the distance operators `DWITHIN` and `BEYOND` are not supported, and are refused with a `400` error. CQL2 has no distance operator, so with `filter-lang=cql2-text` the error reports an unknown function, while with `filter-lang=ecql-text` it names the operator.
 - The only `filter-crs` supported is CRS84, longitude first.
 - The STAC Query extension (the `query` member) is not supported, `filter` is to be used instead.
 - When PgSTAC restricts filtering to the registered queryables, a filter on any other property fails with a `400` error. The queryables are listed at `/queryables`, and can be managed with the [REST API](rest.md#queryables).
@@ -91,7 +91,7 @@ Large loads are better done directly in the database, with the PgSTAC tools such
 Collections and items can carry GeoServer specific information in a `_geoserver` member. GeoServer reads it, but never returns it to clients:
 
 - on a collection, `_geoserver.workspaces` lists the workspaces the collection belongs to (see [Workspaces](security.md#workspaces));
-- on an item asset, `_geoserver.location` is reserved for publishing the items as layers, coming in a future version.
+- on an item asset, `_geoserver.location`, and `_geoserver.locations` for separate bands, give the file GeoServer reads when the collection is published as a layer, instead of the `href` (see [Publishing collections as layers](layers.md#how-the-items-are-read)).
 
 When a collection or item is replaced, its stored `_geoserver` members are kept, unless the new content provides its own. In particular, a client reading a collection and sending it back does not lose the workspace assignments it cannot see.
 

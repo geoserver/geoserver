@@ -48,9 +48,8 @@ public class DefaultPgStacFacade implements PgStacFacade {
 
     private volatile CachedVersion cachedVersion;
 
-    /** Physical connections already on the PgSTAC search_path; weak, so closed ones drop out. */
-    private final Set<Object> onSearchPath =
-            Collections.newSetFromMap(Collections.synchronizedMap(new WeakHashMap<>()));
+    /** Physical connections whose session is already set up for PgSTAC; weak, so closed ones drop out. */
+    final Set<Object> onSearchPath = Collections.newSetFromMap(Collections.synchronizedMap(new WeakHashMap<>()));
 
     public DefaultPgStacFacade(PgStacConnectionManager connectionManager, GeoServer geoServer) {
         this.connectionManager = connectionManager;
@@ -110,15 +109,16 @@ public class DefaultPgStacFacade implements PgStacFacade {
     }
 
     @Override
-    public ObjectNode search(ObjectNode request) throws IOException {
+    public SearchPage search(SearchRequest request) throws IOException {
         getVersion();
         boolean apiHydrate =
                 geoServer.getFacade().getService(PgStacServiceInfo.class).isUseApiHydrate();
         // don't delegate on PgStac hydrate.
-        if (apiHydrate) request.withObjectProperty("conf").put("nohydrate", true);
-        ObjectNode page = callForObject("SELECT pgstac.search(?::jsonb)", mapper.writeValueAsString(request));
+        if (apiHydrate) request.noHydrate();
+        String json = mapper.writeValueAsString(request.json());
+        SearchPage page = new SearchPage(callForObject("SELECT pgstac.search(?::jsonb)", json));
         // without hydration PgSTAC also skips the fields projection, hydrate() applies it
-        if (apiHydrate && page != null) PgStacHydration.hydrate(page, request.get("fields"));
+        if (apiHydrate) PgStacHydration.hydrate(page.features(), request.fields());
         return page;
     }
 
@@ -129,9 +129,10 @@ public class DefaultPgStacFacade implements PgStacFacade {
     }
 
     @Override
-    public ObjectNode collectionSearch(ObjectNode request) throws IOException {
+    public SearchPage collectionSearch(SearchRequest request) throws IOException {
         getVersion();
-        return callForObject("SELECT pgstac.collection_search(?::jsonb)", mapper.writeValueAsString(request));
+        String json = mapper.writeValueAsString(request.json());
+        return new SearchPage(callForObject("SELECT pgstac.collection_search(?::jsonb)", json));
     }
 
     @Override
@@ -217,9 +218,25 @@ public class DefaultPgStacFacade implements PgStacFacade {
         getVersion();
         // _geoserver never reaches API clients, so a GET-then-PUT round trip would otherwise wipe it
         String id = collection.path("id").asString();
-        GeoServerMetadata.graft(getCollection(id), collection);
+        new StacDocument(collection).graft(getCollection(id));
         String json = mapper.writeValueAsString(collection);
         write(404, "Collection " + id + " not found", "SELECT pgstac.update_collection(?::jsonb)", json);
+    }
+
+    @Override
+    public void refreshCollection(String id, ObjectNode summaries) throws IOException {
+        getVersion();
+        // one statement, so a concurrent update is not overwritten with an older copy; return_target keeps the
+        // stored extent where collection_extent gives null, a collection without items
+        String sql =
+                """
+                SELECT pgstac.update_collection(
+                    jsonb_set_lax(c, '{extent}', pgstac.collection_extent(?, true), true, 'return_target')
+                    || jsonb_build_object('summaries', coalesce(c->'summaries', '{}') || ?::jsonb))
+                FROM (SELECT pgstac.get_collection(?) AS c) stored
+                """;
+        String json = mapper.writeValueAsString(summaries);
+        write(404, "Collection " + id + " not found", sql, id, json, id);
     }
 
     @Override
@@ -238,8 +255,9 @@ public class DefaultPgStacFacade implements PgStacFacade {
     @Override
     public void updateItem(ObjectNode item) throws IOException {
         getVersion();
-        GeoServerMetadata.graft(
-                getItem(item.path("collection").asString(), item.path("id").asString()), item);
+        ObjectNode stored =
+                getItem(item.path("collection").asString(), item.path("id").asString());
+        new StacItem(item).graft(stored);
         String json = mapper.writeValueAsString(item);
         write(404, itemName(item) + " not found", "SELECT pgstac.update_item(?::jsonb)", json);
     }
@@ -313,7 +331,10 @@ public class DefaultPgStacFacade implements PgStacFacade {
         return new PgStacException(503, "The PgSTAC database is not available", e);
     }
 
-    /** Borrows a pooled connection whose search_path lets PgSTAC functions resolve their own tables. */
+    /**
+     * Borrows a pooled connection whose search_path lets PgSTAC functions resolve their own tables, and whose session
+     * prints times in UTC.
+     */
     private Connection connect() throws IOException, SQLException {
         Connection c;
         try {
@@ -329,6 +350,8 @@ public class DefaultPgStacFacade implements PgStacFacade {
             if (onSearchPath.contains(physical)) return c;
             try (Statement st = c.createStatement()) {
                 st.execute("SET search_path TO pgstac, public");
+                // the driver gives the session the JVM time zone, which PgSTAC uses for the collection extent
+                st.execute("SET TIME ZONE 'UTC'");
             }
             onSearchPath.add(physical);
             return c;

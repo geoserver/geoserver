@@ -32,6 +32,13 @@ public class APIServiceFactoryBean implements FactoryBean, ApplicationContextAwa
         this.version = new Version(version);
     }
 
+    /** Builds the service of the {@link APIService} annotated {@code serviceClass}, with its name and version. */
+    public APIServiceFactoryBean(Class<?> serviceClass) {
+        this(
+                APIDispatcher.getApiServiceAnnotation(serviceClass).service(),
+                APIDispatcher.getApiServiceAnnotation(serviceClass).version());
+    }
+
     @Override
     public Object getObject() throws Exception {
         return service;
@@ -56,7 +63,7 @@ public class APIServiceFactoryBean implements FactoryBean, ApplicationContextAwa
         List<Object> serviceBeans = applicationContext.getBeansWithAnnotation(APIService.class).values().stream()
                 .filter(bean -> {
                     APIService annotation = APIDispatcher.getApiServiceAnnotation(bean.getClass());
-                    return serviceName.equalsIgnoreCase(environment.resolvePlaceholders(annotation.service()))
+                    return serviceName.equalsIgnoreCase(APIDispatcher.getServiceName(annotation, environment))
                             && version.equals(new Version(annotation.version()));
                 })
                 .collect(Collectors.toList());
@@ -105,8 +112,8 @@ public class APIServiceFactoryBean implements FactoryBean, ApplicationContextAwa
                 .sorted()
                 .collect(Collectors.toList());
 
-        String name = environment.resolvePlaceholders(annotation.service());
+        String name = APIDispatcher.getServiceName(annotation, environment);
         this.service = new Service(name, coreBean, version, operations);
-        this.service.setCustomCapabilitiesLink("../" + environment.resolvePlaceholders(annotation.landingPage()));
+        this.service.setCustomCapabilitiesLink("../" + APIDispatcher.getLandingPage(annotation, environment));
     }
 }

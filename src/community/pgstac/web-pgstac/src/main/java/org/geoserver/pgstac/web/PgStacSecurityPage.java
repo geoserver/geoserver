@@ -35,6 +35,7 @@ import org.geoserver.pgstac.AccessRule;
 import org.geoserver.pgstac.DefaultPgStacFacade;
 import org.geoserver.pgstac.PgStacException;
 import org.geoserver.pgstac.PgStacServiceInfo;
+import org.geoserver.pgstac.SearchRequest;
 import org.geoserver.security.web.AbstractSecurityPage;
 import org.geoserver.security.web.role.RoleNamesModel;
 import org.geoserver.security.web.role.RolePaletteFormComponent;
@@ -45,8 +46,6 @@ import org.geoserver.web.wicket.GeoServerTablePanel;
 import org.geoserver.web.wicket.ImageAjaxLink;
 import org.geoserver.web.wicket.ParamResourceModel;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.JsonNodeFactory;
-import tools.jackson.databind.node.ObjectNode;
 
 /** Edits the PgSTAC collection and item access rules; changes reach the service only on save or apply. */
 public class PgStacSecurityPage extends AbstractSecurityPage {
@@ -243,13 +242,11 @@ public class PgStacSecurityPage extends AbstractSecurityPage {
 
         /** All the PgSTAC collection ids, sorted; empty, with an error shown in the dialog, when unreadable. */
         private List<String> collectionIds() {
-            // PgSTAC returns 10 collections unless told otherwise, and rejects the largest int as limit
-            ObjectNode request = JsonNodeFactory.instance.objectNode().put("limit", Integer.MAX_VALUE - 1);
-            request.putObject("fields").putArray("include").add("id");
             List<String> ids = new ArrayList<>();
             try {
                 DefaultPgStacFacade facade = GeoServerApplication.get().getBeanOfType(DefaultPgStacFacade.class);
-                for (JsonNode collection : facade.collectionSearch(request).path("collections")) {
+                for (JsonNode collection :
+                        facade.collectionSearch(SearchRequest.allIds()).collections()) {
                     ids.add(collection.path("id").asString());
                 }
             } catch (IOException e) {

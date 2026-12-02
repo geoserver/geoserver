@@ -19871,6 +19871,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#indexes-on-the-status-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Indexes on the status table
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#share-the-wps-execution-directory-among-the-cluster-nodes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -30259,6 +30270,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#indexes-on-the-status-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Indexes on the status table
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#share-the-wps-execution-directory-among-the-cluster-nodes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -30342,6 +30364,12 @@
 <p>Restart GeoServer</p>
 </li>
 </ol>
+<h2 id="indexes-on-the-status-table">Indexes on the status table<a class="headerlink" href="#indexes-on-the-status-table" title="Permanent link">&para;</a></h2>
+<p>When GeoServer creates the <code>status</code> table on first start, it also indexes the <code>processId</code> and <code>lastUpdated</code> columns. Status lookups use the first index, and the cleanup of expired statuses uses the second.</p>
+<p>A <code>status</code> table from an older GeoServer release lacks these indexes. Adding them by hand takes two statements, for example on PostgreSQL:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">CREATE</span><span class="w"> </span><span class="k">INDEX</span><span class="w"> </span><span class="ss">"status_processId_idx"</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">status</span><span class="w"> </span><span class="p">(</span><span class="ss">"processId"</span><span class="p">);</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">CREATE</span><span class="w"> </span><span class="k">INDEX</span><span class="w"> </span><span class="ss">"status_lastUpdated_idx"</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">status</span><span class="w"> </span><span class="p">(</span><span class="ss">"lastUpdated"</span><span class="p">);</span>
+</code></pre></div>
 <h2 id="share-the-wps-execution-directory-among-the-cluster-nodes">Share the WPS Execution Directory among the cluster nodes<a class="headerlink" href="#share-the-wps-execution-directory-among-the-cluster-nodes" title="Permanent link">&para;</a></h2>
 <p>Typically the WPS JDBC plugin is useful when setting up a GeoServer cluster.</p>
 <p>The plugin allows sharing of the execution status among the nodes of the cluster.</p>

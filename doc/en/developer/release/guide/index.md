@@ -143,20 +143,23 @@ The [GeoServer website](https://geoserver.org/) is managed as a [GitHub Pages re
 
 ## When publishing the first release of a series, create the stable branch
 
-After publishing the first release of a series from the main development branch (e.g. `3.1.0`), there are some extra steps to create the new stable branch and update the version on the main development branch. Release candidates and milestones do not create a stable branch.
+After publishing the first release of a series from the main development branch (here `3.1.0`), there are some extra steps to create the new stable branch and update the version on the main development branch. Release candidates and milestones do not create a stable branch.
 
-1.  Checkout the main development branch and make sure it is up to date and that there are no changes in your local workspace:
+1.  Checkout the main development branch, make sure it is up to date and that there are no changes in your local workspace, and check the current versions:
 
         git checkout main
         git pull
         git status
+        build/version.sh
 
-2.  Create the new stable branch, advance it to the next patch version, and push it to GitHub; for example, if `3.0.0` was published from the main development branch and the remote for the official GeoServer is called `geoserver`:
+2.  Create the new stable branch, advance it to the next patch version, and push it to GitHub; here `3.1.0` was published from the `main` development branch and the remote for the official GeoServer is called `geoserver`:
 
-        git checkout -b 3.0.x
-        build/rename.sh advance
-        git commit -am "Advance 3.0.x to 3.0.1-SNAPSHOT"
-        git push geoserver 3.0.x
+        git checkout -b 3.1.x
+        build/version.sh advance
+        git commit -am "Advance 3.1.x to 3.1.1-SNAPSHOT, GeoTools 36.1-SNAPSHOT, GeoWebCache 2.1.1-SNAPSHOT"
+        git push geoserver 3.1.x
+
+    The `advance` command moves GeoServer from `3.1.0` to `3.1.1`, GeoTools from `36.0` to `36.1` and GeoWebCache from `2.1.0` to `2.1.1`, matching the stable branches of those projects.
 
 3.  Enable [GitHub branch protection](https://github.com/geoserver/geoserver/settings/branches) for the new stable branch: tick "Protect this branch" (only) and press "Save changes".
 
@@ -166,24 +169,22 @@ After publishing the first release of a series from the main development branch 
 
         git checkout main
 
-5.  Update the version in all pom.xml files; for example, if changing the main development branch from `3.0.0-SNAPSHOT` to `3.1.0-SNAPSHOT`.
+5.  Update the version in all pom.xml files, changing the main development branch from `3.1.0-SNAPSHOT` to `3.2.0-SNAPSHOT`.
 
-    Run **`build/rename.sh`**, which reads the current versions from `src/pom.xml` and moves to the next GeoServer series, GeoTools major and GeoWebCache minor version (here `3.1.0`, `36` and `2.1`):
+    Run **`build/version.sh rename`** with the next GeoServer series, GeoTools major and GeoWebCache minor version (here from `3.1.0`, `36.0` and `2.1.0` to `3.2.0`, `37.0` and `2.2.0`):
 
     ```shell
-    build/rename.sh rename
+    build/version.sh rename 3.2.0 37.0 2.2.0
     ```
 
-    The next versions can also be given explicitly, for example `build/rename.sh rename 4.0.0 38 3.0`.
-
-    This updates the `<revision>` property in `src/pom.xml` (inherited by all modules as `${revision}`), the standalone documentation and archetype `pom.xml` files, the `gt.version` and `gwc.version` properties, and `doc/version.py` in one step. The script works on macOS and Linux, and only changes files tracked by git.
+    The `rename` command updates the `<revision>` property in `src/pom.xml` (inherited by all modules as `${revision}`), the standalone documentation and archetype `pom.xml` files, the `gt.version` and `gwc.version` properties, and `doc/version.py` in one step.
 
 6.  Commit the changes and push to the main development branch on GitHub:
 
-        git commit -am "Updated version to 3.1.0-SNAPSHOT, updated GeoTools dependency to 36-SNAPSHOT, updated GeoWebCache dependency to 2.1-SNAPSHOT"
+        git commit -am "Updated version to 3.2.0-SNAPSHOT, updated GeoTools dependency to 37.0-SNAPSHOT, updated GeoWebCache dependency to 2.2.0-SNAPSHOT"
         git push geoserver main
 
-7.  Create the new RC version in [Jira](https://osgeo-org.atlassian.net/projects/GEOS) for issues on the main development branch; for example, if the main development branch is now `3.1.0-SNAPSHOT`, create a Jira version `3.1.0` for the first release of the `3.1.x` series
+7.  Create the new RC version in [Jira](https://osgeo-org.atlassian.net/projects/GEOS) for issues on the main development branch; with the main development branch now `3.2.0-SNAPSHOT`, create a Jira version `3.2.0` for the first release of the `3.2.x` series
 
 8.  Update the main, nightly and live-docs jobs on build.geoserver.org:
 
@@ -211,15 +212,19 @@ After publishing the first release of a series from the main development branch 
     4.  Update the **Dashboard \> Manage Jenkins \> System** global properties environmental variable used by the `geoserver-main-nightly` docker build step to have correct name for publishing `main` branch.
 
         - Name: `GEOSERVER_MAIN_DOCKER_NAME`
-        - Value: `3.1.0-SNAPSHOT`
+        - Value: `3.2.0-SNAPSHOT`
 
 9.  Update the MAIN variable in Docker [release.sh](https://github.com/geoserver/docker/blob/master/build/release.sh#L6) to the new main branch version.
 
 10. Announce on the developer group that the new stable branch has been created.
 
-11. Switch to the new stable branch and update the documentation links, replacing `docs.geoserver.org/latest` with `docs.geoserver.org/3.0.x` (for example):
+11. Switch to the new stable branch and update the documentation links, replacing `docs.geoserver.org/latest` with `docs.geoserver.org/3.1.x`:
 
     - `README.md`
+
+Tips:
+
+* The GeoTools or GeoWebCache version can also be changed on its own, such as `build/version.sh gt 37.0` or `build/version.sh gwc 2.2.0`.
 
 ## Build the Release
 
@@ -298,11 +303,18 @@ Update `_config.yml` in the [website repository](https://github.com/geoserver/ge
 
 For GeoServer 3.x the publish also reverts the release commit on the `<RELEASE>.x` branch and merges it back into `BRANCH`. When `BRANCH` is a stable branch (e.g. `3.0.x`) it is then advanced to the next patch version (e.g. releasing `3.0.2` advances `3.0.x` to `3.0.3-SNAPSHOT`). The `main` branch is not advanced by the job, see [create the stable branch](#when-publishing-the-first-release-of-a-series-create-the-stable-branch) after publishing the first release of a series.
 
-To advance a stable branch by hand, run `build/rename.sh` from a `main` checkout inside a checkout of the stable branch; it updates the git checkout of the current directory:
+To advance a stable branch by hand, run `build/version.sh` from a `main` checkout inside a checkout of the stable branch; it updates the git checkout of the current directory:
 
     cd geoserver-3.0.x
-    ../geoserver/build/rename.sh advance
+    ../geoserver/build/version.sh advance
     git commit -am "Advance 3.0.x to 3.0.3-SNAPSHOT"
+
+Tips:
+
+* The next versions can also be given explicitly. For example, if GeoServer `3.1.1` was released with GeoTools `36.1` but without a new GeoWebCache release (no changes), keep GeoWebCache at `2.1.1`:
+
+      ../geoserver/build/version.sh advance 3.1.2 36.2 2.1.1
+      git commit -am "Advance 3.1.x to 3.1.2-SNAPSHOT, GeoTools 36.2-SNAPSHOT"
 
 ## Cite Certification
 

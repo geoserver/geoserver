@@ -1928,10 +1928,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#wms-settings" class="md-nav__link">
+  <a href="#cartography-settings" class="md-nav__link">
     <span class="md-ellipsis">
       
-        WMS Settings
+        Cartography Settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wms-layer-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WMS Layer Settings
       
     </span>
   </a>
@@ -30649,10 +30660,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#wms-settings" class="md-nav__link">
+  <a href="#cartography-settings" class="md-nav__link">
     <span class="md-ellipsis">
       
-        WMS Settings
+        Cartography Settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wms-layer-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WMS Layer Settings
       
     </span>
   </a>
@@ -31000,16 +31022,16 @@
 <p>This property accepts a comma separated list of services that should be disabled by default, in case the resource in question has no explicit configuration.</p>
 </li>
 </ul>
-<h3 id="wms-settings">WMS Settings<a class="headerlink" href="#wms-settings" title="Permanent link">&para;</a></h3>
-<p>Sets the WMS specific publishing parameters.</p>
-<p><img alt="" src="../img/wms_settings.png" /></p>
-<p><em>WMS Settings</em></p>
+<h3 id="cartography-settings">Cartography Settings<a class="headerlink" href="#cartography-settings" title="Permanent link">&para;</a></h3>
+<p>Sets the styles and rendering parameters used when drawing the layer.</p>
+<p><img alt="" src="../img/cartography_settings.png" /></p>
+<p><em>Cartography Settings</em></p>
 <ul>
-<li><strong>Queryable</strong>---Controls whether the layer is queryable via WMS <code>GetFeatureInfo</code> requests.</li>
-<li><strong>Default style</strong>---Style that will be used when the client does not specify a named style in GetMap requests.</li>
-<li><strong>Additional styles</strong>---Other styles that can be associated with this layer. Some clients (and the GeoServer Browse Layers page) will present those as styling alternatives for that layer to the user.</li>
-<li><strong>Default rendering buffer</strong>---Default value of the <code>buffer</code> GetMap/GetFeatureInfo vendor parameter. See the <a href="../../../services/wms/vendor/">WMS vendor parameters</a> for more details.</li>
-<li><strong>Default WMS path</strong>---Location of the layer in the WMS capabilities layer tree. Useful for building non-opaque layer groups</li>
+<li><strong>Default Style</strong>---Style that will be used when the client does not specify a named style in GetMap requests.</li>
+<li><strong>Legend Graphic</strong>---Preview of the generated legend graphic for the default style.</li>
+<li><strong>Additional Styles</strong>---Other styles that can be associated with this layer. Some clients (and the built-in OpenLayersPreview) will present those as styling alternatives for that layer to the user.</li>
+<li><strong>Opaque</strong>---Advertises the layer as opaque in the WMS capabilities document.</li>
+<li><strong>Default Rendering Buffer</strong>---Default value of the <code>buffer</code> GetMap/GetFeatureInfo vendor parameter. See the <a href="../../../services/wms/vendor/">WMS vendor parameters</a> for more details.</li>
 <li>
 <p><strong>Default Interpolation Method</strong>---Allows to specify a default resampling (interpolation) method for this layer. The available options are <em>Nearest neighbor</em>, <em>Bilinear</em>, <em>Bicubic</em>, or <em>Use service default</em>, which means that no layer specific configuration will be created (the default interpolation method selected in the WMS service configuration page will be used, see <a href="../../../services/wms/webadmin/#services_webadmin_wms_raster_options">Raster Rendering Options</a> for details). Can be overridden by the <a href="../../../services/wms/vendor/#wms_vendor_parameter_interpolations">interpolations vendor parameter</a>. </p>
 <div class="admonition note">
@@ -31018,9 +31040,17 @@
 <p>The default WMS interpolation configured at the layer level is also honored when the layer is served through GeoWebCache in <a href="../../../geowebcache/using/#geowebcache_endpoint_url">full WMS mode</a>. In this case, the interpolation setting is propagated to the tile recomposition process and influences the resampling performed when tiles are merged and scaled to produce the final image.</p>
 </li>
 </ul>
+<h3 id="wms-layer-settings">WMS Layer Settings<a class="headerlink" href="#wms-layer-settings" title="Permanent link">&para;</a></h3>
+<p>Sets the WMS specific publishing parameters.</p>
+<p><img alt="" src="../img/wms_layer_settings.png" /></p>
+<p><em>WMS Layer Settings</em></p>
+<ul>
+<li><strong>Queryable</strong>---Controls whether the layer is queryable via WMS <code>GetFeatureInfo</code> requests.</li>
+<li><strong>Default WMS Path</strong>---Location of the layer in the WMS capabilities layer tree. Useful for building non-opaque layer groups.</li>
+</ul>
 <h3 id="wms-attribution">WMS Attribution<a class="headerlink" href="#wms-attribution" title="Permanent link">&para;</a></h3>
 <p>Sets publishing information about data providers.</p>
-<p><img alt="" src="../img/data_layers_WMS.png" /></p>
+<p><img alt="" src="../img/wms_attribution.png" /></p>
 <p><em>WMS Attribution</em></p>
 <ul>
 <li><strong>Attribution Text</strong>---Human-readable text describing the data provider. This might be used as the text for a hyperlink to the data provider's website.</li>

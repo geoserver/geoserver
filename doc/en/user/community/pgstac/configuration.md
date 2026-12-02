@@ -15,7 +15,7 @@ Of the common service settings, the STAC API uses only:
 
 ## Database connection
 
-Collections and items are read from a PgSTAC database, through the functions PgSTAC provides. The connection takes the same parameters as a PostGIS store: host, port, database, user, password, and the connection pool settings.
+Collections and items are read from a PgSTAC database, through the functions PgSTAC provides. The connection takes the same parameters as a PostGIS store, of which the page shows the ones that matter here: host, port, database, user, password, SSL mode, and the connection pool settings.
 
 ![](images/pgstac-db-config.png)
 
@@ -27,11 +27,21 @@ When the pool cannot be opened, (i.e. DB down), requests fail with a "database n
 
 The parameters can use environment placeholders, such as `${PGSTAC_PASSWORD}`, when GeoServer allows them (see [Parameterize catalog settings](../../datadirectory/configtemplate.md)).
 
+### JNDI connection
+
+The connection can also come from a pool defined in the servlet container, keeping the database credentials out of GeoServer, as for the PostGIS (JNDI) stores. Choose **PostGIS (JNDI)** as **Connection type**, and enter the JNDI name of the pool, for example `java:comp/env/jdbc/pgstac`. With the [REST API](rest.md#service-settings), the connection parameters are then `dbtype`, set to `postgis`, and `jndiReferenceName`.
+
+It is to be noted that:
+
+- The pool settings, such as the maximum number of connections, are the ones of the container: GeoServer does not change them, and never closes the pool, not even when the connection parameters change.
+- The pool must point to the PgSTAC database, with a user holding the PgSTAC roles (see [Installing](installation.md#requirements)).
+- As for any PostGIS (JNDI) store, the pool must allow access to the underlying connections, for example with `accessToUnderlyingConnectionAllowed="true"` in a Tomcat resource definition. Otherwise the connection fails.
+
 ## Paging
 
 - **Maximum items per page**: the largest page the API returns, 1000 by default. A request asking for a larger `limit` gets this many items, and the OpenAPI document declares it as the maximum.
 - **Default items per page**: the page size when the request has no `limit`, 10 by default.
-- **Skip the numberMatched count**: when checked, search responses do not report `numberMatched`, the total number of items matching the request. Counting them can take longer than fetching the page itself on large catalogs, in particular with filters on many collections.
+- **Skip the numberMatched count**: when checked, search responses do not report `numberMatched`, the total number of items matching the request. Counting them can take longer than fetching the page itself on large catalogs, in particular with filters on many collections. It is to be noted that PgSTAC caches each count, for one day by default (its `context_stats_ttl` setting), so after transactions `numberMatched` can be off for searches already run before them.
 
 ## Behaviour
 

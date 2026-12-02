@@ -6,6 +6,7 @@ package org.geoserver.pgstac.stac;
 
 import static org.junit.Assert.assertEquals;
 
+import com.jayway.jsonpath.DocumentContext;
 import org.geoserver.config.GeoServer;
 import org.geoserver.ogcapi.OGCApiTestSupport;
 import org.geoserver.pgstac.PgStacServiceInfo;
@@ -38,7 +39,9 @@ public class PgStacServiceRenamedTest extends OGCApiTestSupport {
                 applicationContext
                         .getBean("pgstacServiceFactory", Service.class)
                         .getId());
-        assertEquals("Catalog", getAsJSONPath("ogc/pgstac/v1", 200).read("type"));
+        DocumentContext landingPage = getAsJSONPath("ogc/pgstac/v1", 200);
+        assertEquals("Catalog", landingPage.read("type"));
+        assertEquals("PgSTAC", landingPage.read("id"));
         assertEquals(404, getAsServletResponse("ogc/stac/v1").getStatus());
     }
 

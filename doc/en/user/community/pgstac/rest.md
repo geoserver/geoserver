@@ -4,7 +4,7 @@ render_macros: true
 
 # REST API
 
-The module adds two resources to the GeoServer [REST API](../../rest/index.md): the service settings and the PgSTAC queryables. Both require administrator rights. The full reference is also available in the [REST API documentation]({{ api_url }}?urls.primaryName=PgSTAC%20Community%20Module).
+The module adds these resources to the GeoServer [REST API](../../rest/index.md): the service settings, the PgSTAC queryables, the layers of the collections and the recomputation of the collection summaries. All require administrator rights. The full reference is also available in the [REST API documentation]({{ api_url }}?urls.primaryName=PgSTAC%20Community%20Module).
 
 ## Service settings
 
@@ -34,7 +34,7 @@ The main members are:
 | `useApiHydrate` | Hydration in GeoServer, see [Behaviour](configuration.md#behaviour) |
 | `statementTimeout` | Query timeout in seconds, 0 for none, see [Behaviour](configuration.md#behaviour) |
 | `serviceLevel` | `DISABLED` or `TRANSACTIONAL` |
-| `connectionParameters` | The database connection, as `entry` elements with a `key` attribute |
+| `connectionParameters` | The database connection, as `entry` elements with a `key` attribute: the PostGIS store parameters, or `dbtype` and `jndiReferenceName` for a [JNDI connection](configuration.md#jndi-connection) |
 | `collectionAccessRules`, `itemAccessRules` | The access rules, see [Access rules](security.md#access-rules) |
 
 A `PUT` is refused with a `400` error, leaving the settings unchanged, when an access rule filter cannot be applied, when `maxFeatures` or `defaultPageSize` are below 1, or when `statementTimeout` is negative.
@@ -76,3 +76,50 @@ The name comes from the path, a `name` in the body is ignored. A `PUT` replaces 
 A `DELETE` removes the entry for exactly the collections given with the `collections` parameter, for example `?collections=sentinel-2-l2a,landsat-c2-l2`, or the one for all collections when the parameter is missing. It returns `404` when no such entry exists.
 
 It is to be noted that PgSTAC creates and drops the indexes itself when the queryables change, which can take a while on large catalogs, and requires the database user to have the `pgstac_ingest` role (see [Installing](installation.md#requirements)).
+
+## Collection layers
+
+`/geoserver/rest/services/stac/collections/{collection}` allows to publish the collections as layers, see [Publishing collections as layers](layers.md) for what a layer is and its members. In case layers were already configured with the OpenSearch for EO module, the payload is the same, so those configurations can be reused as they are (see [Migrating the layers](migration.md#layers)).
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/layers` | Lists the layers of the collection, with their names and links |
+| `POST` | `/layers` | Publishes a new layer, `409` when the collection has a layer with that name |
+| `GET` | `/layers/{layer}` | Returns a layer |
+| `PUT` | `/layers/{layer}` | Publishes a layer, replacing the one with that name |
+| `DELETE` | `/layers/{layer}` | Removes a layer |
+| `GET` | `/layer` | Returns the default layer |
+| `PUT`, `POST` | `/layer` | Publishes the default layer, replacing the previous default whatever its name |
+| `DELETE` | `/layer` | Removes the default layer |
+
+A new layer is answered with `201` and its link in the `Location` header, a replaced one with `200`. A missing collection, layer or default layer gives `404`. For example, this publishes the red, green and blue bands of a collection as its default layer:
+
+```
+curl -u admin:geoserver -X PUT -H "Content-Type: application/json" \
+  -d '{"workspace": "sentinel", "layer": "s2-rgb", "separateBands": true, "bands": ["B04", "B03", "B02"],
+       "heterogeneousCRS": true, "mosaicCRS": "EPSG:3857", "timeRanges": false}' \
+  http://localhost:8080/geoserver/rest/services/stac/collections/sentinel-2-l2a/layer
+```
+
+In `/layers/{layer}`, the name comes from the path: a body naming another layer is refused with a `400` error. In `/layer`, the body is always published as the default layer.
+
+The first layer of a collection becomes its default one. When the default layer is removed, another layer of the collection takes its place.
+
+The `cogPassword` member is returned encrypted, like the database password of the settings. It can be sent back as it is, or in plain text.
+
+## Collection summaries
+
+The `summaries` and `extent` of a collection are stored as they were loaded: PgSTAC updates neither when items are added, unless its `update_collection_extent` setting is enabled for the extent. Keeping them current is the job of the loading process, which can send the updated collection with the items. For collections loaded without them, or gone stale, a `POST` to `/geoserver/rest/services/stac/collections/{collection}/summaries/recompute` computes them again from the items:
+
+- each queryable of the collection with a `number` or `integer` type gets a range summary, `{"minimum": ..., "maximum": ...}`, from the items having the property;
+- the spatial and temporal extent are set to those of the items, unless the collection has no items;
+- the other summaries, for example lists of values of text properties, are kept as stored.
+
+```
+curl -u admin:geoserver -X POST \
+  http://localhost:8080/geoserver/rest/services/stac/collections/sentinel-2-l2a/summaries/recompute
+```
+
+The response holds the stored `summaries` and `extent`. A missing collection gives `404`. Transactions do not need to be enabled.
+
+It is to be noted that the ranges are read by sorting the items on each property, which is fast with a property index and can be slow on large collections without one. The queryables need a numeric `property_wrapper`, such as `to_float` or `to_int`: without it, PgSTAC sorts the values as text, and the range is wrong, `9` coming after `50`.

@@ -4,12 +4,31 @@
  */
 package org.geoserver.pgstac.web;
 
+import static org.geotools.jdbc.JDBCDataStoreFactory.DATABASE;
+import static org.geotools.jdbc.JDBCDataStoreFactory.EVICTOR_TESTS_PER_RUN;
+import static org.geotools.jdbc.JDBCDataStoreFactory.HOST;
+import static org.geotools.jdbc.JDBCDataStoreFactory.MAXCONN;
+import static org.geotools.jdbc.JDBCDataStoreFactory.MAXWAIT;
+import static org.geotools.jdbc.JDBCDataStoreFactory.MAX_OPEN_PREPARED_STATEMENTS;
+import static org.geotools.jdbc.JDBCDataStoreFactory.MINCONN;
+import static org.geotools.jdbc.JDBCDataStoreFactory.MIN_EVICTABLE_TIME;
+import static org.geotools.jdbc.JDBCDataStoreFactory.PASSWD;
+import static org.geotools.jdbc.JDBCDataStoreFactory.PORT;
+import static org.geotools.jdbc.JDBCDataStoreFactory.TEST_WHILE_IDLE;
+import static org.geotools.jdbc.JDBCDataStoreFactory.TIME_BETWEEN_EVICTOR_RUNS;
+import static org.geotools.jdbc.JDBCDataStoreFactory.USER;
+import static org.geotools.jdbc.JDBCDataStoreFactory.VALIDATECONN;
+import static org.geotools.jdbc.JDBCJNDIDataStoreFactory.JNDI_REFNAME;
+
 import java.io.IOException;
 import java.io.Serializable;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.apache.wicket.ajax.AjaxRequestTarget;
+import org.apache.wicket.ajax.form.AjaxFormComponentUpdatingBehavior;
 import org.apache.wicket.markup.html.form.CheckBox;
 import org.apache.wicket.markup.html.form.DropDownChoice;
 import org.apache.wicket.markup.html.form.EnumChoiceRenderer;
@@ -33,9 +52,15 @@ import org.geoserver.web.data.store.ParamInfo;
 import org.geoserver.web.services.AdminPagePanel;
 import org.geoserver.web.services.BaseServiceAdminPage;
 import org.geoserver.web.wicket.ParamResourceModel;
+import org.geotools.data.postgis.PostgisNGDataStoreFactory;
+import org.geotools.data.postgis.PostgisNGJNDIDataStoreFactory;
 
 /** Settings page of the PgSTAC service: the database connection, paging and whether transactions are allowed. */
 public class PgStacAdminPage extends BaseServiceAdminPage<PgStacServiceInfo> {
+
+    private static final String DIRECT = new PostgisNGDataStoreFactory().getDisplayName();
+
+    private static final String JNDI = new PostgisNGJNDIDataStoreFactory().getDisplayName();
 
     /** The connection being edited, as a store only the PostGIS form sees; it never enters the catalog. */
     private DataStoreInfo connection;
@@ -80,17 +105,19 @@ public class PgStacAdminPage extends BaseServiceAdminPage<PgStacServiceInfo> {
     @Override
     protected AdminPagePanel buildPanel(String id, IModel<PgStacServiceInfo> info, Form form) {
         // called from the super constructor, before this class runs its field initializers
-        connection = connectionStore(info.getObject());
+        Map<String, Serializable> params = info.getObject().getConnectionParameters();
+        connection = connectionStore(params.containsKey(JNDI_REFNAME.key) ? JNDI : DIRECT, params);
         return new PgStacAdminPanel(id, info);
     }
 
-    private DataStoreInfo connectionStore(PgStacServiceInfo info) {
+    /** A store of {@code type} on {@code params}, with the type defaults when {@code params} is empty. */
+    private DataStoreInfo connectionStore(String type, Map<String, Serializable> params) {
         DataStoreInfoImpl store = (DataStoreInfoImpl) getCatalog().getFactory().createDataStore();
-        store.setType("PostGIS");
-        store.getConnectionParameters().putAll(info.getConnectionParameters());
+        store.setType(type);
+        store.getConnectionParameters().putAll(params);
         store.getConnectionParameters().putIfAbsent("dbtype", "postgis");
         // a store with an id is not new, so the form keeps the values instead of resetting them to the defaults
-        store.setId("pgstac");
+        if (!params.isEmpty()) store.setId("pgstac");
         return store;
     }
 
@@ -107,6 +134,8 @@ public class PgStacAdminPage extends BaseServiceAdminPage<PgStacServiceInfo> {
 
             // nested, as the PostGIS form wants a store as its form model; submitted with the page form
             Form<DataStoreInfo> connectionForm = new Form<>("connectionForm", new Model<>(connection));
+            connectionForm.setOutputMarkupId(true);
+            connectionForm.add(connectionType(connectionForm));
             connectionForm.add(new ConnectionPanel("connection", connectionForm));
             connectionForm.add(testLink(connectionForm));
             add(connectionForm);
@@ -141,6 +170,22 @@ public class PgStacAdminPage extends BaseServiceAdminPage<PgStacServiceInfo> {
             }
         }
 
+        /** Switches between a pool of GeoServer and one of the container, starting a new form of the chosen type. */
+        private DropDownChoice<String> connectionType(Form<DataStoreInfo> connectionForm) {
+            IModel<String> type = Model.of(connection.getType());
+            DropDownChoice<String> choice = new DropDownChoice<>("connectionType", type, List.of(DIRECT, JNDI));
+            choice.add(new AjaxFormComponentUpdatingBehavior("change") {
+                @Override
+                protected void onUpdate(AjaxRequestTarget target) {
+                    connection = connectionStore(type.getObject(), Map.of());
+                    connectionForm.setModelObject(connection);
+                    connectionForm.addOrReplace(new ConnectionPanel("connection", connectionForm));
+                    target.add(connectionForm);
+                }
+            });
+            return choice;
+        }
+
         private GeoserverAjaxSubmitLink testLink(Form<DataStoreInfo> connectionForm) {
             return new GeoserverAjaxSubmitLink("test", connectionForm, PgStacAdminPage.this) {
                 @Override
@@ -158,8 +203,27 @@ public class PgStacAdminPage extends BaseServiceAdminPage<PgStacServiceInfo> {
         }
     }
 
-    /** The PostGIS store form without the namespace, which only matters to catalog stores. */
+    /** The PostGIS store forms reduced to the connection and pool parameters, the only ones the service uses. */
     private static class ConnectionPanel extends DefaultDataStoreEditPanel {
+
+        // the parameters building the connection pool, the others configure what a store does with its tables
+        private static final Set<String> SHOWN = Set.of(
+                JNDI_REFNAME.key,
+                HOST.key,
+                PORT.key,
+                DATABASE.key,
+                USER.key,
+                PASSWD.key,
+                PostgisNGDataStoreFactory.SSL_MODE.key,
+                MAXCONN.key,
+                MINCONN.key,
+                MAXWAIT.key,
+                VALIDATECONN.key,
+                TEST_WHILE_IDLE.key,
+                TIME_BETWEEN_EVICTOR_RUNS.key,
+                MIN_EVICTABLE_TIME.key,
+                EVICTOR_TESTS_PER_RUN.key,
+                MAX_OPEN_PREPARED_STATEMENTS.key);
 
         ConnectionPanel(String id, Form<DataStoreInfo> form) {
             super(id, form);
@@ -168,8 +232,8 @@ public class PgStacAdminPage extends BaseServiceAdminPage<PgStacServiceInfo> {
         @Override
         protected Panel getInputComponent(
                 String componentId, IModel<Map<String, Serializable>> paramsModel, ParamInfo paramMetadata) {
-            // not built at all: its model fails on the missing namespace
-            if ("namespace".equals(paramMetadata.getName())) return new EmptyPanel(componentId);
+            // not built at all, the namespace one would fail on the missing namespace; stored values are kept
+            if (!SHOWN.contains(paramMetadata.getName())) return new EmptyPanel(componentId);
             return super.getInputComponent(componentId, paramsModel, paramMetadata);
         }
     }

@@ -5,7 +5,6 @@
 package org.geoserver.pgstac.rest;
 
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItems;
 import static org.junit.Assert.assertEquals;
 
@@ -78,11 +77,5 @@ public class QueryablesControllerTest extends PgStacRestTestSupport {
 
     private MockHttpServletResponse putJson(String name, String body) throws Exception {
         return putAsServletResponse(REST + "queryables/" + name, body, "application/json");
-    }
-
-    private static void assertError(int status, String message, MockHttpServletResponse response) throws Exception {
-        String body = response.getContentAsString();
-        assertEquals(body, status, response.getStatus());
-        assertThat(body, containsString(message));
     }
 }

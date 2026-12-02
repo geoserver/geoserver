@@ -4,7 +4,6 @@
  */
 package org.geoserver.pgstac;
 
-import static org.geoserver.pgstac.PgStacFilters.and;
 import static org.geoserver.pgstac.PgStacFilters.toCQL2Json;
 import static org.geoserver.pgstac.PgStacFilters.validateRuleFilter;
 import static org.junit.Assert.assertEquals;
@@ -19,21 +18,12 @@ import org.geotools.filter.text.ecql.ECQL;
 import org.junit.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ObjectNode;
 
 public class PgStacFiltersTest {
 
     private static final JsonMapper MAPPER = new JsonMapper();
 
     private static final FilterFactory FF = CommonFactoryFinder.getFilterFactory();
-
-    private static final String LOW_CLOUD =
-            """
-            {"op": "<", "args": [{"property": "eo:cloud_cover"}, 20]}""";
-
-    private static final String PLATFORM =
-            """
-            {"op": "=", "args": [{"property": "platform"}, "sentinel-2a"]}""";
 
     @Test
     public void testIncludeHasNoFilter() throws Exception {
@@ -85,6 +75,13 @@ public class PgStacFiltersTest {
         assertEquals("s_intersects", json.get("op").asString());
         assertEquals("geometry", json.at("/args/0/property").asString());
         assertEquals("Point", json.at("/args/1/type").asString());
+
+        // PgSTAC reads a bbox operand only as a bare array, also when nested
+        json = toCQL2Json(ECQL.toFilter("BBOX(geometry, 10, 20, 30, 40) AND \"eo:cloud_cover\" < 10"));
+        JsonNode bbox = json.at("/args/0/args/1");
+        assertEquals(4, bbox.size());
+        assertEquals(10, bbox.get(0).asDouble(), 0);
+        assertEquals(40, bbox.get(3).asDouble(), 0);
     }
 
     @Test
@@ -96,12 +93,22 @@ public class PgStacFiltersTest {
                 "\"file:size\" > 3000000000",
                 "strToLowerCase(platform) = 'sentinel-2a'",
                 "platform ILIKE 'sentinel%'",
+                "\"eo:cloud_cover\" + 1 < 10",
+                "\"eo:cloud_cover\" * 2 > \"view:sun_elevation\"",
                 "EXCLUDE");
         for (String ecql : filters) {
             Filter filter = ECQL.toFilter(ecql);
             PgStacException e = assertThrows(ecql, PgStacException.class, () -> toCQL2Json(filter));
             assertEquals(ecql, 400, e.getHttpStatus());
         }
+    }
+
+    @Test
+    public void testAllUnsupportedConstructsReported() throws Exception {
+        Filter filter = ECQL.toFilter("DWITHIN(geometry, POINT(10 20), 1000, meters) AND strToLowerCase(a) = 'x'");
+        PgStacException e = assertThrows(PgStacException.class, () -> toCQL2Json(filter));
+        String expected = "Filter not supported by PgSTAC, it uses DWITHIN, function strToLowerCase: ";
+        assertEquals(expected + ECQL.toCQL(filter), e.getMessage());
     }
 
     @Test
@@ -119,56 +126,10 @@ public class PgStacFiltersTest {
             PgStacException e = assertThrows(cql, PgStacException.class, () -> validateRuleFilter(cql));
             assertEquals(cql, 400, e.getHttpStatus());
         }
-    }
-
-    @Test
-    public void testAndIntoRequest() throws Exception {
-        ObjectNode request = json("""
-                {"collections": ["s2"]}
-                """);
-        and(request, null);
-        assertEquals(json("""
-                {"collections": ["s2"]}
-                """), request);
-
-        and(request, json(LOW_CLOUD));
-        assertEquals(
-                json(
-                        """
-                {"collections": ["s2"], "filter-lang": "cql2-json", "filter": %s}
-                """
-                                .formatted(LOW_CLOUD)),
-                request);
-
-        and(request, json(PLATFORM));
-        assertEquals(
-                json(
-                        """
-                {"collections": ["s2"], "filter-lang": "cql2-json",
-                 "filter": {"op": "and", "args": [%s, %s]}}
-                """
-                                .formatted(LOW_CLOUD, PLATFORM)),
-                request);
-    }
-
-    @Test
-    public void testAndRejectsOtherFilterLanguages() {
-        List<String> requests = List.of(
-                """
-                {"filter-lang": "cql-json", "filter": {"eq": [{"property": "platform"}, "sentinel-2a"]}}
-                """,
-                """
-                {"query": {"eo:cloud_cover": {"lt": 20}}}
-                """);
-        for (String text : requests) {
-            ObjectNode request = json(text);
-            PgStacException e = assertThrows(text, PgStacException.class, () -> and(request, json(LOW_CLOUD)));
-            assertEquals(text, 400, e.getHttpStatus());
-        }
-    }
-
-    private static ObjectNode json(String text) {
-        return (ObjectNode) MAPPER.readTree(text);
+        // the filter is named once
+        String unsupported = "strToLowerCase(a) = 'x'";
+        PgStacException e = assertThrows(PgStacException.class, () -> validateRuleFilter(unsupported));
+        assertEquals("Filter not supported by PgSTAC, it uses function strToLowerCase: " + unsupported, e.getMessage());
     }
 
     private static void assertCQL2(String ecql, String expected) throws Exception {

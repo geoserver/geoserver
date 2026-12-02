@@ -151,7 +151,7 @@ public class SecurePgStacFacadeIntegrationTest extends GeoServerSystemTestSuppor
             assertEquals(500, e.getHttpStatus());
             assertThat(e.getMessage(), not(containsString("secret-value")));
             // a client error is still reported as such, from the search without the rules
-            ObjectNode badDate = MAPPER.createObjectNode().put("datetime", "not-a-date");
+            SearchRequest badDate = new SearchRequest(MAPPER.createObjectNode().put("datetime", "not-a-date"));
             e = assertThrows(PgStacException.class, () -> facade().search(badDate));
             assertEquals(400, e.getHttpStatus());
             assertThat(e.getMessage(), not(containsString("secret-value")));
@@ -179,9 +179,8 @@ public class SecurePgStacFacadeIntegrationTest extends GeoServerSystemTestSuppor
     }
 
     private List<String> openIds() throws Exception {
-        ObjectNode request = MAPPER.createObjectNode();
-        request.putArray("collections").add("open");
-        return ids(facade().search(request).path("features"));
+        return ids(facade().search(new SearchRequest().collections(List.of("open")))
+                .features());
     }
 
     private PgStacFacade facade() {
@@ -189,11 +188,11 @@ public class SecurePgStacFacadeIntegrationTest extends GeoServerSystemTestSuppor
     }
 
     private List<String> searchIds() throws Exception {
-        return ids(facade().search(MAPPER.createObjectNode()).path("features"));
+        return ids(facade().search(new SearchRequest()).features());
     }
 
     private List<String> collectionIds() throws Exception {
-        return ids(facade().collectionSearch(MAPPER.createObjectNode()).path("collections"));
+        return ids(facade().collectionSearch(new SearchRequest()).collections());
     }
 
     private static List<String> ids(JsonNode objects) {
@@ -227,7 +226,7 @@ public class SecurePgStacFacadeIntegrationTest extends GeoServerSystemTestSuppor
     private static ObjectNode collection(String id, String workspace) {
         ObjectNode collection = (ObjectNode) MAPPER.readTree(COLLECTION.formatted(id));
         if (workspace != null)
-            collection.putObject(GeoServerMetadata.KEY).putArray("workspaces").add(workspace);
+            collection.putObject(StacDocument.GEOSERVER).putArray("workspaces").add(workspace);
         return collection;
     }
 

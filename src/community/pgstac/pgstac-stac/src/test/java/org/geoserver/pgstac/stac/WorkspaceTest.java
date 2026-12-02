@@ -17,9 +17,9 @@ import org.geoserver.catalog.NamespaceInfo;
 import org.geoserver.catalog.WorkspaceInfo;
 import org.geoserver.config.GeoServer;
 import org.geoserver.pgstac.AccessRule;
-import org.geoserver.pgstac.GeoServerMetadata;
 import org.geoserver.pgstac.PgStacFacade;
 import org.geoserver.pgstac.PgStacServiceInfoImpl;
+import org.geoserver.pgstac.StacDocument;
 import org.junit.Test;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -63,7 +63,7 @@ public class WorkspaceTest extends PgStacApiTestSupport {
     private static ObjectNode collection(String id, String workspace) {
         ObjectNode collection = json(COLLECTION, id);
         if (workspace != null)
-            collection.putObject(GeoServerMetadata.KEY).putArray("workspaces").add(workspace);
+            collection.putObject(StacDocument.GEOSERVER).putArray("workspaces").add(workspace);
         return collection;
     }
 

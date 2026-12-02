@@ -12,7 +12,13 @@ import java.sql.Statement;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.naming.InitialContext;
+import javax.naming.NameNotFoundException;
+import javax.naming.NamingException;
+import javax.sql.DataSource;
+import org.apache.commons.dbcp.BasicDataSource;
 import org.geotools.data.postgis.PostgisNGDataStoreFactory;
+import org.geotools.util.factory.GeoTools;
 import org.junit.Assume;
 import org.junit.rules.ExternalResource;
 import org.testcontainers.DockerClientFactory;
@@ -101,5 +107,33 @@ public class PgStacTestResource extends ExternalResource {
         params.put(PostgisNGDataStoreFactory.USER.key, container.getUsername());
         params.put(PostgisNGDataStoreFactory.PASSWD.key, container.getPassword());
         return params;
+    }
+
+    /**
+     * A pool on the database of the test class standing for a container one, wrapping each connection it lends. The
+     * caller closes it.
+     */
+    public BasicDataSource createDataSource() {
+        BasicDataSource dataSource = new BasicDataSource();
+        dataSource.setDriverClassName("org.postgresql.Driver");
+        dataSource.setUrl(
+                "jdbc:postgresql://" + container.getHost() + ":" + container.getMappedPort(5432) + "/" + database);
+        dataSource.setUsername(container.getUsername());
+        dataSource.setPassword(container.getPassword());
+        // as the GeoTools PostGIS stores require
+        dataSource.setAccessToUnderlyingConnectionAllowed(true);
+        return dataSource;
+    }
+
+    /** Makes GeoTools find the data sources by their JNDI names, until {@link GeoTools#clearInitialContext()}. */
+    public static void bindJndi(Map<String, DataSource> dataSources) throws NamingException {
+        GeoTools.init(new InitialContext(true) {
+            @Override
+            public Object lookup(String name) throws NamingException {
+                DataSource dataSource = dataSources.get(name);
+                if (dataSource == null) throw new NameNotFoundException(name);
+                return dataSource;
+            }
+        });
     }
 }

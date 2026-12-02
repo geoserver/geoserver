@@ -62,13 +62,13 @@ public interface PgStacServiceInfo extends ServiceInfo {
     /** See {@link #getServiceLevel()}. */
     void setServiceLevel(ServiceLevel serviceLevel);
 
-    /** Collection visibility rules (see {@link AccessRule}); same semantics as OSEO's collection access limits. */
+    /** Collection visibility rules, all applied together (see {@link AccessRule}); also hide the collection items. */
     List<AccessRule> getCollectionAccessRules();
 
     /** See {@link #getCollectionAccessRules()}. */
     void setCollectionAccessRules(List<AccessRule> collectionAccessRules);
 
-    /** Per-collection item visibility rules; same semantics as OSEO's product access limits. */
+    /** Item visibility rules, each scoped to one collection and all applied together (see {@link AccessRule}). */
     List<AccessRule> getItemAccessRules();
 
     /** See {@link #getItemAccessRules()}. */

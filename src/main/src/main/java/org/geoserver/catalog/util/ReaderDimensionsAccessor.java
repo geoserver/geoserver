@@ -566,6 +566,8 @@ public class ReaderDimensionsAccessor {
                 DimensionFilterBuilder builder = new DimensionFilterBuilder(FF);
                 builder.appendFilters(descriptor.getStartAttribute(), descriptor.getEndAttribute(), values);
                 query.setFilter(builder.getFilter());
+                // only checks that one granule exists
+                query.setMaxFeatures(1);
                 return DataUtilities.first(gs.getGranules(query)) != null;
             }
         }

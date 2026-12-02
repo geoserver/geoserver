@@ -11,7 +11,8 @@ The API supports:
 - the transaction extension, for collections and items, restricted to administrators;
 - HTML pages for the landing page, collections, items and searches, customizable with templates;
 - access rules hiding collections and items from users lacking given roles;
-- a REST API for the service settings and the PgSTAC queryables.
+- publishing collections as time enabled image mosaic layers, linked from the collections and items, configured with the REST API;
+- a REST API for the service settings, the PgSTAC queryables and the collection layers.
 
 !!! warning
     This is a community module: its configuration and behavior may change in future versions.
@@ -22,6 +23,7 @@ The API supports:
 - [Configuring the STAC API](configuration.md)
 - [STAC API security](security.md)
 - [Using the STAC API](api.md)
+- [Publishing collections as layers](layers.md)
 - [REST API](rest.md)
 - [Migrating from OpenSearch for EO](migration.md)
 

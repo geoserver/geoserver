@@ -4,15 +4,13 @@
  */
 package org.geoserver.pgstac;
 
-import static org.geoserver.pgstac.GeoServerMetadata.graft;
-import static org.geoserver.pgstac.GeoServerMetadata.strip;
 import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-public class GeoServerMetadataTest {
+public class StacDocumentTest {
 
     private static final JsonMapper MAPPER = new JsonMapper();
 
@@ -24,7 +22,7 @@ public class GeoServerMetadataTest {
                   "B04": {"href": "https://x/B04.tif", "_geoserver": {"location": "/mnt/B04.tif"}},
                   "thumbnail": {"href": "https://x/t.png"}}}
                 """);
-        strip(item);
+        new StacItem(item).strip();
         assertEquals(
                 json(
                         """
@@ -36,30 +34,6 @@ public class GeoServerMetadataTest {
     }
 
     @Test
-    public void testStripPages() {
-        ObjectNode items = json(
-                """
-                {"type": "FeatureCollection", "features": [
-                  {"id": "i1", "assets": {"data": {"href": "a", "_geoserver": {"location": "/mnt/a"}}}}]}
-                """);
-        ObjectNode collections = json(
-                """
-                {"collections": [{"id": "s2", "_geoserver": {"workspaces": ["internal"]}}]}
-                """);
-        strip(items);
-        strip(collections);
-        assertEquals(
-                json(
-                        """
-                {"type": "FeatureCollection", "features": [{"id": "i1", "assets": {"data": {"href": "a"}}}]}
-                """),
-                items);
-        assertEquals(json("""
-                {"collections": [{"id": "s2"}]}
-                """), collections);
-    }
-
-    @Test
     public void testGraftCollection() {
         ObjectNode stored = json(
                 """
@@ -68,7 +42,7 @@ public class GeoServerMetadataTest {
         ObjectNode incoming = json("""
                 {"id": "s2", "title": "new"}
                 """);
-        graft(stored, incoming);
+        new StacDocument(incoming).graft(stored);
         assertEquals(
                 json(
                         """
@@ -91,7 +65,7 @@ public class GeoServerMetadataTest {
                   "B04": {"href": "https://y/B04.tif"},
                   "B02": {"href": "https://y/B02.tif"}}}
                 """);
-        graft(stored, incoming);
+        new StacItem(incoming).graft(stored);
         // B04 keeps its location, B03 was removed by the update and is not re-added, B02 is new
         assertEquals(
                 json(
@@ -116,7 +90,7 @@ public class GeoServerMetadataTest {
                  "assets": {"data": {"href": "a", "_geoserver": {"location": "/mnt/new"}}}}
                 """);
         ObjectNode expected = incoming.deepCopy();
-        graft(stored, incoming);
+        new StacItem(incoming).graft(stored);
         assertEquals(expected, incoming);
     }
 
@@ -127,7 +101,7 @@ public class GeoServerMetadataTest {
                 {"id": "i1", "assets": {"data": {"href": "a"}}}
                 """);
         ObjectNode expected = incoming.deepCopy();
-        graft(null, incoming);
+        new StacItem(incoming).graft(null);
         assertEquals(expected, incoming);
     }
 

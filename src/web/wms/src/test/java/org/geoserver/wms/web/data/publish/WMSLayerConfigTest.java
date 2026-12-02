@@ -7,10 +7,10 @@ package org.geoserver.wms.web.data.publish;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.net.URL;
 import java.util.HashSet;
@@ -151,8 +151,11 @@ public class WMSLayerConfigTest extends GeoServerWicketTestSupport {
         Image img = (Image) tester.getComponentFromLastRenderedPage("form:panel:styles:defaultStyleLegendGraphic");
         tester.executeListener(img);
         assertEquals("image/png", tester.getLastResponse().getContentType());
-        assertNotNull(
-                ImageIO.read(new ByteArrayInputStream(tester.getLastResponse().getBinaryContent())));
+        BufferedImage legend =
+                ImageIO.read(new ByteArrayInputStream(tester.getLastResponse().getBinaryContent()));
+        assertEquals(20, legend.getHeight());
+        assertTrue("rule title label", legend.getWidth() > 20);
+        assertEquals(0x00FFFF, legend.getRGB(10, 10) & 0xFFFFFF);
     }
 
     @Test

@@ -35,7 +35,7 @@ Item filters use the STAC item properties, for example `"eo:cloud_cover"`, `plat
 It is to be noted that:
 
 - `id` is an ECQL keyword, so it has to be quoted: `"id" = 'SENTINEL2'`. Quoting is also needed for names with a colon, such as `"eo:cloud_cover"`.
-- The filters run in PgSTAC, which supports only part of ECQL: in particular, functions and arithmetic are not available. A filter that cannot be passed to PgSTAC is refused when the rule is saved, from the page or the [REST API](rest.md).
+- The filters run in PgSTAC, which supports only part of ECQL: in particular, functions, arithmetic and the distance operators `DWITHIN` and `BEYOND` are not available. A filter that cannot be passed to PgSTAC is refused when the rule is saved, from the page or the [REST API](rest.md).
 - A rule also hides the resources lacking the properties its filter uses, as the filter cannot tell whether they match. For example, the `"eo:cloud_cover" >= 20` rule above hides the `SENTINEL2` items without a cloud cover from everybody but `ROLE_FULL`. **Use properties every protected resource has.**
 - A filter accepted when saved can still fail when PgSTAC runs it, for example comparing `datetime` with a text that is not a date, or using a property that is not a queryable when the database restricts filtering to its registered queryables (`additional_properties` set to `false`). Then the requests of the users the rule applies to fail with a `500` error, and the GeoServer log tells which rule and why: the error returned to the users never shows the rule. The [REST API](rest.md) allows to register the missing queryables.
 - Collection rules, like the workspace URLs, make every search first list the collections the user can see, then pass all of them to PgSTAC: with many thousands of collections this adds to the time of each search. Item rules become part of the search itself, so the properties they use are worth indexing, see [Queryables](rest.md#queryables).
@@ -99,6 +99,16 @@ The API also answers under each workspace, for example `/geoserver/sf/ogc/stac/v
 The `_geoserver` field is never returned to clients. At the global URL, `/geoserver/ogc/stac/v1`, all the collections are listed. In other words, workspaces organize the catalog but do not protect it: the access rules do.
 
 The service settings, access rules included, are the same under every workspace: the service has no workspace specific settings.
+
+## Map layers
+
+The access rules and the workspaces protect the STAC API only. A layer publishing a collection as an image mosaic shows every item of the collection to every user allowed to see the layer: an item hidden by a rule in the STAC API still appears in the WMS, WCS and WMTS responses of the layer. This is the same behavior as OpenSearch for EO.
+
+Access to these layers is controlled as for any other GeoServer layer, with the [data security](../../security/layer.md) rules. To keep some items away from the maps of some users, publish them in a separate layer and secure that layer.
+
+It is to be noted that this keeps the tile cache correct: GeoWebCache [keeps separate tiles](../../geowebcache/config.md#gwc_data_security) for users with different data security limits, but knows nothing about the access rules. **Maps that varied with the access rules would be cached once and served to every user.**
+
+The layers read the files the items point to, at their `href` or `_geoserver` locations, as local files or remote URLs, with the permissions of GeoServer. **Whoever can write items can make a layer show any raster file GeoServer can read, or make GeoServer fetch any URL it can reach**, internal ones included. The STAC API allows writing items to administrators only (see [Transactions](#transactions)), while tools writing to the PgSTAC database directly, such as pypgstac, are not checked by GeoServer: give write access to the database to trusted ingestion processes only. This is the same model as OpenSearch for EO.
 
 ## Service security
 

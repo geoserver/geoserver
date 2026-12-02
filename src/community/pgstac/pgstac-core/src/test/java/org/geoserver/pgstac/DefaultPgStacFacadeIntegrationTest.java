@@ -133,12 +133,10 @@ public class DefaultPgStacFacadeIntegrationTest extends GeoServerSystemTestSuppo
     public void testSearchWithConvertedFilter() throws Exception {
         String ecql = "\"eo:cloud_cover\" < 20 AND platform IN ('sentinel-2a', 'sentinel-2c')"
                 + " AND datetime AFTER 2024-01-01T00:00:00Z";
-        ObjectNode request = MAPPER.createObjectNode();
-        request.putArray("collections").add("s2");
-        request.set("filter", PgStacFilters.toCQL2Json(ECQL.toFilter(ecql)));
-        request.put("filter-lang", "cql2-json");
+        SearchRequest request =
+                new SearchRequest().collections(List.of("s2")).filter(PgStacFilters.toCQL2Json(ECQL.toFilter(ecql)));
 
-        assertThat(featureIds(facade().search(request)), contains("low-cloud"));
+        assertThat(featureIds(facade().search(request).features()), contains("low-cloud"));
     }
 
     @Test
@@ -148,7 +146,7 @@ public class DefaultPgStacFacadeIntegrationTest extends GeoServerSystemTestSuppo
 
         // what a client sends back after a GET: the stripped item with a changed property
         ObjectNode update = item("updated", 10, "sentinel-2a", "2024-03-15T00:00:00Z");
-        GeoServerMetadata.strip(update);
+        new StacItem(update).strip();
         facade.updateItem(update);
 
         ObjectNode stored = facade.getItem("s2", "updated");
@@ -190,17 +188,15 @@ public class DefaultPgStacFacadeIntegrationTest extends GeoServerSystemTestSuppo
     }
 
     private void assertSameHydration(String fields) throws Exception {
-        ObjectNode request =
-                json("""
-                {"collections": ["hydration"], "ids": ["h1", "h2"]}
-                """);
-        if (fields != null) request.set("fields", json(fields));
-        JsonNode inDatabase = facade().search(request.deepCopy()).path("features");
+        SearchRequest request =
+                new SearchRequest().collections(List.of("hydration")).ids("h1", "h2");
+        if (fields != null) request.json().set("fields", json(fields));
+        JsonNode inDatabase = facade().search(request.copy()).features();
         assertEquals(fields, 2, inDatabase.size());
 
         setUseApiHydrate(true);
         try {
-            assertEquals(fields, inDatabase, facade().search(request.deepCopy()).path("features"));
+            assertEquals(fields, inDatabase, facade().search(request.copy()).features());
         } finally {
             setUseApiHydrate(false);
         }
@@ -230,9 +226,9 @@ public class DefaultPgStacFacadeIntegrationTest extends GeoServerSystemTestSuppo
                         .formatted(id, datetime, cloudCover, platform, id, id));
     }
 
-    private static List<String> featureIds(JsonNode featureCollection) {
+    private static List<String> featureIds(JsonNode features) {
         List<String> ids = new ArrayList<>();
-        for (JsonNode feature : featureCollection.path("features")) {
+        for (JsonNode feature : features) {
             ids.add(feature.path("id").asString());
         }
         return ids;

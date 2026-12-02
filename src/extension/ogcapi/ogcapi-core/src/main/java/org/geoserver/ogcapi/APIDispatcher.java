@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.ListIterator;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -106,6 +107,11 @@ public class APIDispatcher extends AbstractController {
 
     private final GeoServer geoServer;
 
+    /** The placeholders resolved so far, against the environment of the last context the dispatcher started in. */
+    private static volatile Placeholders placeholders;
+
+    private record Placeholders(Environment environment, Map<String, String> resolved) {}
+
     public APIDispatcher(GeoServer geoServer) {
         // allow delete and put
         super(false);
@@ -124,6 +130,8 @@ public class APIDispatcher extends AbstractController {
         this.mappingHandler.setApplicationContext(context);
         // not a container bean, so Spring does not inject the resolver of ${...} in @RequestMapping paths
         this.mappingHandler.setEmbeddedValueResolver(context.getEnvironment()::resolvePlaceholders);
+        // system properties and environment variables do not change after startup
+        placeholders = new Placeholders(context.getEnvironment(), new ConcurrentHashMap<>());
         this.mappingHandler.afterPropertiesSet();
 
         // create the one handler adapter we need similar to how DispatcherServlet does it
@@ -371,9 +379,24 @@ public class APIDispatcher extends AbstractController {
         return resolvePlaceholders(annotation.landingPage());
     }
 
+    /** As {@link #getServiceName(APIService)}, against {@code environment}: usable before the dispatcher starts. */
+    public static String getServiceName(APIService annotation, Environment environment) {
+        return environment.resolvePlaceholders(annotation.service());
+    }
+
+    /** As {@link #getLandingPage(APIService)}, against {@code environment}: usable before the dispatcher starts. */
+    public static String getLandingPage(APIService annotation, Environment environment) {
+        return environment.resolvePlaceholders(annotation.landingPage());
+    }
+
     /** Resolves against the Spring environment, as done for the {@link RequestMapping} paths of the services. */
     private static String resolvePlaceholders(String value) {
         if (!value.contains("${")) return value;
+        Placeholders current = placeholders;
+        if (current != null) {
+            return current.resolved().computeIfAbsent(value, current.environment()::resolvePlaceholders);
+        }
+        // the dispatcher has not started yet
         Environment environment = GeoServerExtensions.bean(Environment.class);
         return environment == null ? value : environment.resolvePlaceholders(value);
     }

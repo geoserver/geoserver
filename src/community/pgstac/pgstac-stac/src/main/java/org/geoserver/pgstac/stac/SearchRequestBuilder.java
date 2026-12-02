@@ -12,6 +12,7 @@ import org.geoserver.ogcapi.APIFilterParser;
 import org.geoserver.pgstac.PgStacException;
 import org.geoserver.pgstac.PgStacFilters;
 import org.geoserver.pgstac.PgStacServiceInfo;
+import org.geoserver.pgstac.SearchRequest;
 import org.geotools.api.referencing.FactoryException;
 import org.geotools.referencing.CRS;
 import org.geotools.referencing.crs.DefaultGeographicCRS;
@@ -49,7 +50,7 @@ public class SearchRequestBuilder {
     }
 
     /** Builds the search for the GET parameters of STAC item search. */
-    public ObjectNode fromQuery(Map<String, String> params, PgStacServiceInfo info) throws PgStacException {
+    public SearchRequest fromQuery(Map<String, String> params, PgStacServiceInfo info) throws PgStacException {
         ObjectNode body = MAPPER.createObjectNode();
         putList(body, "collections", params.get("collections"));
         putList(body, "ids", params.get("ids"));
@@ -70,29 +71,28 @@ public class SearchRequestBuilder {
     }
 
     /** Builds the search for a STAC item search POST body, which is left untouched. */
-    public ObjectNode fromBody(ObjectNode body, PgStacServiceInfo info) throws PgStacException {
+    public SearchRequest fromBody(ObjectNode body, PgStacServiceInfo info) throws PgStacException {
         if (body.has("query")) throw badRequest("The query extension is not supported, use filter instead");
         ObjectNode search = MAPPER.createObjectNode();
         for (String name : PASSTHROUGH) {
             if (body.has(name)) search.set(name, body.get(name));
         }
         checkBbox(search);
-        search.put("limit", limit(body.get("limit"), info));
-        putFilter(search, body);
-        search.putObject("conf").put("context", info.isSkipNumberMatched() ? "off" : "counted");
-        return search;
+        SearchRequest request = new SearchRequest(search).limit(limit(body.get("limit"), info));
+        JsonNode filter = filter(body);
+        if (filter != null) request.filter(filter);
+        return request.context(info.isSkipNumberMatched() ? "off" : "counted");
     }
 
     /** Builds the PgSTAC {@code collection_search()} request for the paging parameters of GET /collections. */
-    public ObjectNode fromCollectionsQuery(Map<String, String> params, PgStacServiceInfo info) throws PgStacException {
+    public SearchRequest fromCollectionsQuery(Map<String, String> params, PgStacServiceInfo info)
+            throws PgStacException {
         String limit = params.get("limit");
         String offset = params.get("offset");
         int start = offset == null ? 0 : parseInt("offset", offset);
         if (start < 0) throw badRequest("Invalid offset " + offset + ", must not be negative");
-        ObjectNode search = MAPPER.createObjectNode();
-        search.put("limit", limit(limit == null ? null : IntNode.valueOf(parseInt("limit", limit)), info));
-        search.put("offset", start);
-        return search;
+        int size = limit(limit == null ? null : IntNode.valueOf(parseInt("limit", limit)), info);
+        return new SearchRequest().limit(size).offset(start);
     }
 
     /** Fails on a malformed bbox, and replaces one crossing the antimeridian with an equivalent intersects. */
@@ -141,9 +141,10 @@ public class SearchRequestBuilder {
         return Math.min(limit.intValue(), info.getMaxFeatures());
     }
 
-    private void putFilter(ObjectNode search, ObjectNode body) throws PgStacException {
+    /** The CQL2 JSON of the filter of the body, null when it has none. */
+    private JsonNode filter(ObjectNode body) throws PgStacException {
         JsonNode filter = body.get("filter");
-        if (filter == null || filter.isNull()) return;
+        if (filter == null || filter.isNull()) return null;
         String crs = body.path("filter-crs").asString(null);
         // PgSTAC compares geometries as they are, in lon/lat order
         if (crs != null && !isCRS84(crs))
@@ -151,14 +152,9 @@ public class SearchRequestBuilder {
 
         // CQL2 JSON goes to PgSTAC as is, avoiding a GeoTools round trip; text languages are converted and checked
         String lang = body.path("filter-lang").asString(null);
-        if (filter.isObject() && (lang == null || CQL2_JSON.equals(lang))) {
-            search.set("filter", filter);
-        } else if (CQL2_JSON.equals(lang)) {
-            search.set("filter", readJson("filter", filter.asString()));
-        } else {
-            search.set("filter", PgStacFilters.toCQL2Json(filterParser.parse(filter.asString(), lang)));
-        }
-        search.put("filter-lang", CQL2_JSON);
+        if (filter.isObject() && (lang == null || CQL2_JSON.equals(lang))) return filter;
+        if (CQL2_JSON.equals(lang)) return readJson("filter", filter.asString());
+        return PgStacFilters.toCQL2Json(filterParser.parse(filter.asString(), lang));
     }
 
     /** True for any spelling of CRS84 (URI, URN, {@code CRS:84}), never for a latitude-first CRS. */

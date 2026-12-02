@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
+import org.geoserver.catalog.LayerInfo;
 import org.geoserver.config.GeoServer;
 import org.geoserver.ogcapi.APIException;
 import org.geoserver.ogcapi.APIRequestInfo;
@@ -35,10 +36,14 @@ import org.geoserver.ogcapi.APIService;
 import org.geoserver.ogcapi.HTMLResponseBody;
 import org.geoserver.ows.URLMangler.URLType;
 import org.geoserver.ows.util.ResponseUtils;
-import org.geoserver.pgstac.GeoServerMetadata;
+import org.geoserver.pgstac.CollectionLayerManager;
 import org.geoserver.pgstac.PgStacFacade;
 import org.geoserver.pgstac.PgStacServiceInfo;
 import org.geoserver.pgstac.PgStacServiceInfo.ServiceLevel;
+import org.geoserver.pgstac.SearchPage;
+import org.geoserver.pgstac.SearchRequest;
+import org.geoserver.pgstac.StacDocument;
+import org.geoserver.pgstac.StacItem;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.MultiValueMap;
@@ -118,21 +123,27 @@ public class PgStacService {
     /** Queryable types without an order, besides {@code geometry}. */
     private static final Set<String> UNSORTABLE_TYPES = Set.of("object", "array");
 
-    /** Precedes the token in the PgSTAC paging links. */
-    private static final String TOKEN = "token=";
-
     /** Link relations the service sets itself, replacing any stored with the collection or item. */
     private static final Set<String> SERVICE_RELS = Set.of("self", "root", "parent", "items", "collection");
 
     private final GeoServer geoServer;
     private final PgStacFacade facade;
     private final SearchRequestBuilder requestBuilder;
+    private final WebMapLinks webMapLinks;
+    private final CollectionLayerManager layerManager;
     private final PgStacAPIBuilder apiBuilder = new PgStacAPIBuilder();
 
-    public PgStacService(GeoServer geoServer, PgStacFacade facade, SearchRequestBuilder requestBuilder) {
+    public PgStacService(
+            GeoServer geoServer,
+            PgStacFacade facade,
+            SearchRequestBuilder requestBuilder,
+            WebMapLinks webMapLinks,
+            CollectionLayerManager layerManager) {
         this.geoServer = geoServer;
         this.facade = facade;
         this.requestBuilder = requestBuilder;
+        this.webMapLinks = webMapLinks;
+        this.layerManager = layerManager;
     }
 
     /** Returns the global service configuration, used by GeoServer to check the service is enabled. */
@@ -148,7 +159,8 @@ public class PgStacService {
         PgStacServiceInfo info = getServiceInfo();
         ObjectNode catalog = JsonNodeFactory.instance.objectNode();
         catalog.put("type", "Catalog");
-        catalog.put("id", info.getName());
+        // the service name in use, the stored one does not follow pgstac.service.name
+        catalog.put("id", APIRequestInfo.get().getService().getId());
         catalog.put("stac_version", STAC_VERSION);
         catalog.put("title", info.getTitle());
         catalog.put("description", info.getAbstract());
@@ -198,27 +210,25 @@ public class PgStacService {
     @HTMLResponseBody(templateName = "collections.ftl", fileName = "collections.html")
     public ObjectNode collections(@RequestParam MultiValueMap<String, String> query) throws IOException {
         Map<String, String> params = joined(query);
-        ObjectNode search = requestBuilder.fromCollectionsQuery(params, getServiceInfo());
-        ObjectNode page = facade.collectionSearch(search);
-        for (JsonNode collection : page.path("collections")) prepareCollection((ObjectNode) collection);
+        SearchRequest search = requestBuilder.fromCollectionsQuery(params, getServiceInfo());
+        SearchPage page = facade.collectionSearch(search);
+        Map<String, List<LayerInfo>> layers = webMapLinks.layers();
+        for (JsonNode collection : page.collections()) prepareCollection((ObjectNode) collection, layers);
 
         // PgSTAC pages with a body to merge, turned into plain GET links
-        ArrayNode paging = page.withArray("links");
-        ArrayNode links = page.putArray("links");
-        for (JsonNode link : paging) {
+        ArrayNode links = JsonNodeFactory.instance.arrayNode();
+        for (String rel : List.of("prev", "next")) {
+            int offset = page.offset(rel);
+            if (offset < 0) continue;
             // the other parameters, such as f, carry over to the next page
             Map<String, String> kvp = new LinkedHashMap<>(params);
-            kvp.put("limit", search.get("limit").asString());
-            kvp.put("offset", link.at("/body/offset").asString());
-            String href = url("collections", kvp);
-            links.addObject()
-                    .put("rel", link.path("rel").asString())
-                    .put("type", JSON)
-                    .put("href", href);
+            kvp.put("limit", String.valueOf(search.limit()));
+            kvp.put("offset", String.valueOf(offset));
+            links.addObject().put("rel", rel).put("type", JSON).put("href", url("collections", kvp));
         }
         addLink(links, "self", JSON, "collections");
         addLink(links, "root", JSON, "");
-        return page;
+        return page.json().set("links", links);
     }
 
     /** Returns a single collection, 404 when missing or not visible to the user. */
@@ -228,7 +238,7 @@ public class PgStacService {
     public ObjectNode collection(@PathVariable("collectionId") String collectionId) throws IOException {
         ObjectNode collection = facade.getCollection(collectionId);
         if (collection == null) throw notFound("Collection not found: " + collectionId);
-        prepareCollection(collection);
+        prepareCollection(collection, webMapLinks.layers());
         return collection;
     }
 
@@ -251,12 +261,12 @@ public class PgStacService {
         return collection(collectionId);
     }
 
-    /** Deletes a collection with its items; 404 when missing. */
+    /** Deletes a collection with its items and map layers; 404 when missing. */
     @DeleteMapping(path = "collections/{collectionId}", name = "deleteCollection")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteCollection(@PathVariable("collectionId") String collectionId) throws IOException {
         requireCollection(collectionId);
-        facade.deleteCollection(collectionId);
+        layerManager.deleteCollection(collectionId);
     }
 
     /** Fails with a 404 unless the user can see the collection here, the workspace of the request included. */
@@ -276,9 +286,9 @@ public class PgStacService {
             throws IOException {
         requireCollection(collectionId);
         Map<String, String> params = joined(query);
-        ObjectNode search = requestBuilder.fromQuery(params, getServiceInfo());
+        SearchRequest search = requestBuilder.fromQuery(params, getServiceInfo());
         // the path wins over a collections parameter
-        search.putArray("collections").add(collectionId);
+        search.collections(List.of(collectionId));
         return preparePage(facade.search(search), collectionPath(collectionId) + "/items", params);
     }
 
@@ -293,7 +303,7 @@ public class PgStacService {
             throws IOException {
         ObjectNode item = facade.getItem(collectionId, itemId);
         if (item == null) throw notFound("Item not found: " + itemId);
-        prepareItem(item);
+        prepareItem(item, webMapLinks.layers());
         return item;
     }
 
@@ -370,7 +380,7 @@ public class PgStacService {
     @HTMLResponseBody(templateName = "items.ftl", fileName = "items.html")
     public ObjectNode search(@RequestParam MultiValueMap<String, String> query) throws IOException {
         Map<String, String> params = joined(query);
-        ObjectNode search = requestBuilder.fromQuery(params, getServiceInfo());
+        SearchRequest search = requestBuilder.fromQuery(params, getServiceInfo());
         return preparePage(facade.search(search), "search", params);
     }
 
@@ -388,7 +398,7 @@ public class PgStacService {
             produces = {GEOJSON, JSON})
     @ResponseBody
     public ObjectNode searchPost(@RequestBody ObjectNode body) throws IOException {
-        ObjectNode search = requestBuilder.fromBody(body, getServiceInfo());
+        SearchRequest search = requestBuilder.fromBody(body, getServiceInfo());
         return preparePage(facade.search(search), "search", null);
     }
 
@@ -397,19 +407,17 @@ public class PgStacService {
      *
      * @param params the GET parameters to repeat in the paging links, {@code null} for a POST search
      */
-    private static ObjectNode preparePage(ObjectNode page, String path, Map<String, String> params) {
-        for (JsonNode item : page.path("features")) prepareItem((ObjectNode) item);
-        ArrayNode pgstacLinks = page.withArray("links");
-        ArrayNode links = page.putArray("links");
-        for (JsonNode link : pgstacLinks) {
-            String rel = link.path("rel").asString("");
-            if (!rel.equals("next") && !rel.equals("prev")) continue;
-            String href = link.path("href").asString();
-            links.add(pagingLink(rel, path, params, href.substring(href.indexOf(TOKEN) + TOKEN.length())));
+    private ObjectNode preparePage(SearchPage page, String path, Map<String, String> params) {
+        Map<String, List<LayerInfo>> layers = webMapLinks.layers();
+        for (JsonNode item : page.features()) prepareItem((ObjectNode) item, layers);
+        ArrayNode links = JsonNodeFactory.instance.arrayNode();
+        for (String rel : List.of("next", "prev")) {
+            String token = page.token(rel);
+            if (token != null) links.add(pagingLink(rel, path, params, token));
         }
         links.addObject().put("rel", "self").put("type", GEOJSON).put("href", url(path, params));
         addLink(links, "root", JSON, "");
-        return page;
+        return page.json().set("links", links);
     }
 
     /** A GET link repeating the request parameters, or a POST one merging the token into the request body. */
@@ -497,30 +505,33 @@ public class PgStacService {
         return queryables.put("title", "Sortables").put("$id", url(path, null));
     }
 
-    /** Removes the GeoServer-only metadata and sets the links pointing back at this service. */
-    private static void prepareCollection(ObjectNode collection) {
-        ArrayNode links = prepare(collection);
+    /** Removes the GeoServer-only metadata and sets the links pointing back at this service and to its layers. */
+    private void prepareCollection(ObjectNode collection, Map<String, List<LayerInfo>> layers) {
+        ArrayNode links = prepare(new StacDocument(collection));
         String path = collectionPath(collection.path("id").asString());
         addLink(links, "self", JSON, path);
         addLink(links, "root", JSON, "");
         addLink(links, "parent", JSON, "");
         addLink(links, "items", GEOJSON, path + "/items");
+        webMapLinks.addLinks(collection, layers);
     }
 
-    /** Removes the GeoServer-only metadata and sets the links pointing back at this service. */
-    private static void prepareItem(ObjectNode item) {
-        ArrayNode links = prepare(item);
+    /** Removes the GeoServer-only metadata and sets the links pointing back at this service and to its layers. */
+    private void prepareItem(ObjectNode item, Map<String, List<LayerInfo>> layers) {
+        ArrayNode links = prepare(new StacItem(item));
         String collectionId = item.path("collection").asString();
         String collection = collectionPath(collectionId);
         addLink(links, "self", GEOJSON, itemPath(collectionId, item.path("id").asString()));
         addLink(links, "parent", JSON, collection);
         addLink(links, "collection", JSON, collection);
         addLink(links, "root", JSON, "");
+        webMapLinks.addLinks(item, layers);
     }
 
     /** Strips a collection or an item, returning its stored links without the ones this service sets. */
-    private static ArrayNode prepare(ObjectNode node) {
-        GeoServerMetadata.strip(node);
+    private static ArrayNode prepare(StacDocument document) {
+        document.strip();
+        ObjectNode node = document.json();
         ArrayNode stored = node.withArray("links");
         ArrayNode links = node.putArray("links");
         for (JsonNode link : stored) {

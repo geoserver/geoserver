@@ -12,6 +12,12 @@
             <span><wicket:message key="connection">connection</wicket:message></span>
         </legend>
         <form wicket:id="connectionForm">
+            <div class="gs-form">
+                <div class="gs-form-group">
+                    <label><wicket:message key="connectionType">connectionType</wicket:message></label>
+                    <select wicket:id="connectionType" class="w-md"></select>
+                </div>
+            </div>
             <div wicket:id="connection"></div>
             <div class="gs-form">
                 <a href="#" wicket:id="test"><wicket:message key="test">test</wicket:message></a>

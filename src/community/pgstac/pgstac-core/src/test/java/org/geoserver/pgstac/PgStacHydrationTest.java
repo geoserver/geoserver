@@ -8,7 +8,7 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.ArrayNode;
 
 public class PgStacHydrationTest {
 
@@ -38,9 +38,8 @@ public class PgStacHydrationTest {
                  "bands": [{"name": "B04", "unit": "m"}, {"name": "B03", "unit": "m"}],
                  "keywords": ["a"]}
                 """;
-        ObjectNode page = MAPPER.createObjectNode();
-        page.putArray("features").add(MAPPER.readTree(item));
-        PgStacHydration.hydrate(page, null);
-        assertEquals(MAPPER.readTree(expected), page.path("features").get(0));
+        ArrayNode features = MAPPER.createArrayNode().add(MAPPER.readTree(item));
+        PgStacHydration.hydrate(features, null);
+        assertEquals(MAPPER.readTree(expected), features.get(0));
     }
 }

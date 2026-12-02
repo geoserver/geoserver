@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Lazily builds and refreshes the DBCP2 connection pool backing {@link PgStacServiceInfo}, reusing the PostGIS
- * {@link JDBCDataStore} factory for pool creation only (never for GeoTools data access).
+ * {@link JDBCDataStore} factory for pool creation only. The pool is shared with the {@link PgStacGranuleDataStore}s.
  */
 @Component
 public class PgStacConnectionManager implements DisposableBean {

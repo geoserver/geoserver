@@ -4,6 +4,10 @@
  */
 package org.geoserver.pgstac.rest;
 
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.junit.Assert.assertEquals;
+
 import org.geoserver.config.GeoServer;
 import org.geoserver.data.test.SystemTestData;
 import org.geoserver.pgstac.PgStacServiceInfo;
@@ -12,6 +16,7 @@ import org.geoserver.test.GeoServerSystemTestSupport;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.ClassRule;
+import org.springframework.mock.web.MockHttpServletResponse;
 
 /** Runs the REST API as administrator against a PgSTAC container. */
 public abstract class PgStacRestTestSupport extends GeoServerSystemTestSupport {
@@ -44,5 +49,12 @@ public abstract class PgStacRestTestSupport extends GeoServerSystemTestSupport {
     @After
     public void cleanUp() {
         logout();
+    }
+
+    /** Checks the status of the response, and that its body holds the message. */
+    protected static void assertError(int status, String message, MockHttpServletResponse response) throws Exception {
+        String body = response.getContentAsString();
+        assertEquals(body, status, response.getStatus());
+        assertThat(body, containsString(message));
     }
 }

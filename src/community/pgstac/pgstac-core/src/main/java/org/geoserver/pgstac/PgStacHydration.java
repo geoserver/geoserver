@@ -30,13 +30,12 @@ public class PgStacHydration {
     private PgStacHydration() {}
 
     /**
-     * Hydrates, in place, every feature of the page against the base item it carries, applying the search
+     * Hydrates, in place, every feature of a search page against the base item it carries, applying the search
      * {@code fields} the way PgSTAC does.
      *
      * @param fields the {@code fields} of the search request, {@code null} to keep every field
      */
-    public static void hydrate(ObjectNode page, JsonNode fields) {
-        if (!(page.get("features") instanceof ArrayNode features)) return;
+    public static void hydrate(ArrayNode features, JsonNode fields) {
         for (int i = 0; i < features.size(); i++) {
             if (features.get(i) instanceof ObjectNode item) features.set(i, hydrateItem(item, fields));
         }

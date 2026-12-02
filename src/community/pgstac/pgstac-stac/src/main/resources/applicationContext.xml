@@ -13,10 +13,9 @@
   <!-- fails the startup when the service name or path clashes with another OGC API service -->
   <bean id="pgstacServiceCheck" class="org.geoserver.pgstac.stac.PgStacServiceCheck"/>
 
-  <!-- Bridges the OGC API service to an OWS service, the name must match the @APIService one -->
+  <!-- Bridges the OGC API service to an OWS service, with the name and version of its @APIService -->
   <bean id="pgstacServiceFactory" class="org.geoserver.ogcapi.APIServiceFactoryBean">
-    <constructor-arg index="0" value="${pgstac.service.name:STAC}"/>
-    <constructor-arg index="1" value="1.0.0"/>
+    <constructor-arg type="java.lang.Class" value="org.geoserver.pgstac.stac.PgStacService"/>
   </bean>
 
   <bean id="pgstacStacExtension" class="org.geoserver.platform.ModuleStatusImpl">

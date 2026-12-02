@@ -6,11 +6,11 @@ package org.geoserver.pgstac;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.stream.Collectors.toSet;
-import static org.geoserver.pgstac.PgStacFilters.and;
 import static org.geoserver.pgstac.PgStacFilters.toCQL2Json;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.HexFormat;
@@ -36,7 +36,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -65,18 +64,18 @@ public class SecurePgStacFacade implements PgStacFacade {
     }
 
     @Override
-    public ObjectNode search(ObjectNode request) throws IOException {
+    public SearchPage search(SearchRequest request) throws IOException {
         Set<String> visible = visibleCollections();
         // PgSTAC finds the token item ignoring every filter, so a hidden one must fail as a missing one does
-        JsonNode token = request.get("token");
-        if (token != null && !isTokenVisible(token.asString(), visible)) {
-            throw new PgStacException(400, "Could not find item using token: " + token.asString());
+        String token = request.token();
+        if (token != null && !isTokenVisible(token, visible)) {
+            throw new PgStacException(400, "Could not find item using token: " + token);
         }
         // an empty collections array makes PgSTAC return an empty page
-        if (visible != null) request.set("collections", visibleRequested(request, visible));
+        if (visible != null) request.collections(visibleRequested(request.collections(), visible));
         ObjectNode rules = denied(service().getItemAccessRules(), true);
-        ObjectNode unruled = rules == null ? null : request.deepCopy();
-        and(request, rules);
+        SearchRequest unruled = rules == null ? null : request.copy();
+        request.and(rules);
         try {
             return delegate.search(request);
         } catch (PgStacException e) {
@@ -89,9 +88,9 @@ public class SecurePgStacFacade implements PgStacFacade {
      * Reruns a search that failed with the item rules without them: returns the client error it raises, free of rule
      * text, or a rule failure when it succeeds.
      */
-    private PgStacException clientOrRuleFailure(PgStacException failure, ObjectNode unruled) throws IOException {
+    private PgStacException clientOrRuleFailure(PgStacException failure, SearchRequest unruled) throws IOException {
         // the outcome is all that matters, so the cheapest page
-        unruled.put("limit", 1).withObjectProperty("conf").put("context", "off");
+        unruled.limit(1).context("off");
         try {
             delegate.search(unruled);
         } catch (PgStacException e) {
@@ -121,39 +120,28 @@ public class SecurePgStacFacade implements PgStacFacade {
 
     /** Returns the ids of the collections the current user can see, or {@code null} when nothing is hidden. */
     private Set<String> visibleCollections() throws IOException {
-        // collection_search returns 10 collections unless told otherwise; PgSTAC rejects the largest int as limit,
-        // since search() reads one row past it
-        ObjectNode request = MAPPER.createObjectNode().put("limit", Integer.MAX_VALUE - 1);
-        request.putObject("fields").putArray("include").add("id");
+        SearchRequest request = SearchRequest.allIds();
         if (!restrictCollections(request)) return null;
 
         Set<String> ids = new HashSet<>();
         for (JsonNode collection :
-                underRules(() -> delegate.collectionSearch(request)).path("collections")) {
+                underRules(() -> delegate.collectionSearch(request)).collections()) {
             ids.add(collection.path("id").asString());
         }
         return ids;
     }
 
-    private static ArrayNode visibleRequested(ObjectNode request, Set<String> visible) {
-        ArrayNode result = MAPPER.createArrayNode();
-        JsonNode requested = request.get("collections");
-        if (requested == null) {
-            visible.forEach(result::add);
-            return result;
-        }
-        for (JsonNode id : requested) {
-            if (visible.contains(id.asString())) result.add(id);
-        }
-        return result;
+    private static Collection<String> visibleRequested(List<String> requested, Set<String> visible) {
+        return requested == null
+                ? visible
+                : requested.stream().filter(visible::contains).toList();
     }
 
     /** ANDs the denied collection rules and the workspace filter into the request, false if neither applies. */
-    private boolean restrictCollections(ObjectNode request) throws IOException {
+    private boolean restrictCollections(SearchRequest request) throws IOException {
         ObjectNode rules = denied(service().getCollectionAccessRules(), false);
         ObjectNode workspace = workspaceFilter();
-        and(request, rules);
-        and(request, workspace);
+        request.and(rules).and(workspace);
         return rules != null || workspace != null;
     }
 
@@ -205,7 +193,7 @@ public class SecurePgStacFacade implements PgStacFacade {
     }
 
     /** Runs a PgSTAC call on a request the client added no filter to, so that a 400 can only come from the rules. */
-    private static ObjectNode underRules(PgStacCall call) throws IOException {
+    private static SearchPage underRules(PgStacCall call) throws IOException {
         try {
             return call.run();
         } catch (PgStacException e) {
@@ -215,7 +203,7 @@ public class SecurePgStacFacade implements PgStacFacade {
     }
 
     private interface PgStacCall {
-        ObjectNode run() throws IOException;
+        SearchPage run() throws IOException;
     }
 
     /** Matches collections listing the current workspace, or listing none (global), {@code null} outside workspaces. */
@@ -223,14 +211,15 @@ public class SecurePgStacFacade implements PgStacFacade {
         WorkspaceInfo workspace = LocalWorkspace.get();
         if (workspace == null) return null;
         // collection_search sees the collection JSON as item properties, so the property resolves to the top-level
-        // _geoserver entry; a_contains needs an array literal
+        // GeoServer entry; a_contains needs an array literal
         String filter =
                 """
                 {"op": "or", "args": [
-                  {"op": "a_contains", "args": [{"property": "_geoserver.workspaces"}, [%s]]},
-                  {"op": "isNull", "args": [{"property": "_geoserver.workspaces"}]}]}
+                  {"op": "a_contains", "args": [{"property": "%1$s"}, [%2$s]]},
+                  {"op": "isNull", "args": [{"property": "%1$s"}]}]}
                 """;
-        return (ObjectNode) MAPPER.readTree(filter.formatted(MAPPER.writeValueAsString(workspace.getName())));
+        String name = MAPPER.writeValueAsString(workspace.getName());
+        return (ObjectNode) MAPPER.readTree(filter.formatted(StacDocument.WORKSPACES, name));
     }
 
     @Override
@@ -239,17 +228,16 @@ public class SecurePgStacFacade implements PgStacFacade {
     }
 
     private boolean isVisible(String collectionId) throws IOException {
-        ObjectNode request = MAPPER.createObjectNode();
-        request.putArray("ids").add(collectionId);
+        SearchRequest request = new SearchRequest().ids(collectionId);
         if (!restrictCollections(request)) return true;
         return !underRules(() -> delegate.collectionSearch(request))
-                .path("collections")
+                .collections()
                 .isEmpty();
     }
 
     /** {@inheritDoc} The request carries paging only, no client filter. */
     @Override
-    public ObjectNode collectionSearch(ObjectNode request) throws IOException {
+    public SearchPage collectionSearch(SearchRequest request) throws IOException {
         if (!restrictCollections(request)) return delegate.collectionSearch(request);
         return underRules(() -> delegate.collectionSearch(request));
     }
@@ -264,11 +252,12 @@ public class SecurePgStacFacade implements PgStacFacade {
     private boolean isItemAllowed(String collectionId, String itemId) throws IOException {
         ObjectNode rules = denied(service().getItemAccessRules(), true);
         if (rules == null) return true;
-        ObjectNode request = MAPPER.createObjectNode().put("limit", 1);
-        request.putArray("collections").add(collectionId);
-        request.putArray("ids").add(itemId);
-        and(request, rules);
-        return !underRules(() -> delegate.search(request)).path("features").isEmpty();
+        SearchRequest request = new SearchRequest()
+                .limit(1)
+                .collections(List.of(collectionId))
+                .ids(itemId)
+                .and(rules);
+        return !underRules(() -> delegate.search(request)).features().isEmpty();
     }
 
     @Override
@@ -327,6 +316,13 @@ public class SecurePgStacFacade implements PgStacFacade {
     public void updateCollection(ObjectNode collection) throws IOException {
         checkTransactional();
         delegate.updateCollection(collection);
+    }
+
+    /** {@inheritDoc} Administrators only, whatever the service level: it changes no content the clients sent. */
+    @Override
+    public void refreshCollection(String id, ObjectNode summaries) throws IOException {
+        checkAdmin();
+        delegate.refreshCollection(id, summaries);
     }
 
     @Override

@@ -4,6 +4,9 @@
  */
 package org.geoserver.pgstac.stac;
 
+import static org.geoserver.ogcapi.APIDispatcher.getLandingPage;
+import static org.geoserver.ogcapi.APIDispatcher.getServiceName;
+
 import org.geoserver.ogcapi.APIService;
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
@@ -28,8 +31,9 @@ public class PgStacServiceCheck implements BeanFactoryPostProcessor, Environment
     /** Runs before any bean is created, so a clash does not surface later as an ambiguous Spring mapping. */
     @Override
     public void postProcessBeanFactory(ConfigurableListableBeanFactory beanFactory) {
-        String name = environment.resolvePlaceholders(PgStacService.SERVICE_NAME);
-        String path = trimSlashes(environment.resolvePlaceholders(PgStacService.SERVICE_PATH));
+        APIService own = PgStacService.class.getAnnotation(APIService.class);
+        String name = getServiceName(own, environment);
+        String path = trimSlashes(getLandingPage(own, environment));
         // the OGC API dispatcher only receives the requests under ogc/
         if (!path.startsWith("ogc/")) throw failure("path " + path + " does not start with ogc/");
         for (String bean : beanFactory.getBeanDefinitionNames()) {
@@ -37,11 +41,10 @@ public class PgStacServiceCheck implements BeanFactoryPostProcessor, Environment
             APIService other = type == null ? null : AnnotationUtils.findAnnotation(type, APIService.class);
             if (other == null || type == PgStacService.class) continue;
             // service names are matched ignoring case when GeoServer looks a service up
-            if (environment.resolvePlaceholders(other.service()).equalsIgnoreCase(name)) {
+            if (getServiceName(other, environment).equalsIgnoreCase(name)) {
                 throw failure("name " + name + " is already used by " + type.getName());
             }
-            if (trimSlashes(environment.resolvePlaceholders(other.landingPage()))
-                    .equals(path)) {
+            if (trimSlashes(getLandingPage(other, environment)).equals(path)) {
                 throw failure("path " + path + " is already used by " + type.getName());
             }
         }

@@ -48,7 +48,7 @@ public class SearchRequestBuilderTest {
                  "limit": 1000,
                  "conf": {"context": "counted"}}
                 """);
-        assertEquals(expected, builder.fromQuery(params, info));
+        assertEquals(expected, builder.fromQuery(params, info).json());
     }
 
     @Test
@@ -61,7 +61,7 @@ public class SearchRequestBuilderTest {
                    [[[-180.0, 80.0], [-175.0, 80.0], [-175.0, 82.0], [-180.0, 82.0], [-180.0, 80.0]]]]}
                 """);
         for (String bbox : List.of("175,80,-175,82", "175,80,0,-175,82,100")) {
-            ObjectNode search = builder.fromQuery(Map.of("bbox", bbox), info);
+            ObjectNode search = builder.fromQuery(Map.of("bbox", bbox), info).json();
             assertEquals(bbox, expected, search.get("intersects"));
             assertFalse(bbox, search.has("bbox"));
         }
@@ -70,7 +70,7 @@ public class SearchRequestBuilderTest {
     @Test
     public void testLimitDefaultsToPageSize() throws Exception {
         info.setSkipNumberMatched(true);
-        ObjectNode search = builder.fromBody(MAPPER.createObjectNode(), info);
+        ObjectNode search = builder.fromBody(MAPPER.createObjectNode(), info).json();
         assertEquals(10, search.get("limit").intValue());
         assertEquals("off", search.at("/conf/context").asString());
     }
@@ -82,7 +82,7 @@ public class SearchRequestBuilderTest {
         JsonNode expected = MAPPER.readTree(json);
         ObjectNode body = MAPPER.createObjectNode();
         body.set("filter", expected);
-        assertEquals(expected, builder.fromBody(body, info).get("filter"));
+        assertEquals(expected, builder.fromBody(body, info).json().get("filter"));
         assertEquals(expected, filter(Map.of("filter", json, "filter-lang", "cql2-json")));
 
         JsonNode text = filter(Map.of("filter", "gsd < 10"));
@@ -134,7 +134,7 @@ public class SearchRequestBuilderTest {
     }
 
     private JsonNode filter(Map<String, String> params) throws PgStacException {
-        ObjectNode search = builder.fromQuery(params, info);
+        ObjectNode search = builder.fromQuery(params, info).json();
         assertEquals("cql2-json", search.get("filter-lang").asString());
         return search.get("filter");
     }

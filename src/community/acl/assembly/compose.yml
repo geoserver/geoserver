@@ -10,12 +10,12 @@ volumes:
 services:
 
   acl:
-    image: geoservercloud/geoserver-acl:3.0.5
+    image: geoservercloud/geoserver-acl:3.1.0-RC1
     environment:
       # Basic Auth configuration
       # password for the admin and geoserver users, usually obtained from a secret in a production deployment
       # These are the two default users defined, `admin` to access the API directly (e.g. curl), and `geoserver` for the plugin
-      # For a complete list of configuration properties see https://github.com/geoserver/geoserver-acl/blob/main/src/artifacts/api/src/main/resources/values.yml
+      # For a complete list of configuration properties see https://github.com/geoserver/geoserver-acl/blob/main/src/infrastructure/app-main/src/main/resources/values.yml
       - ACL_USERS_ADMIN_PASSWORD=ch4ng3m3
       - ACL_USERS_GEOSERVER_PASSWORD=ch4ng3m3
       # set up datbase configuration
@@ -23,7 +23,7 @@ services:
       - PG_PORT=5432
       - PG_DB=acl
       - PG_SCHEMA=acl
-      - PG_USER=acl
+      - PG_USERNAME=acl
       - PG_PASSWORD=acls3cr3t
       # or uncomment to run againt an ephemeral in-memory H2 datbase instead of PostGIS
       #- SPRING_PROFILES_ACTIVE=dev

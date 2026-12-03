@@ -22792,6 +22792,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Installation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#behind-a-reverse-proxy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Behind a reverse proxy
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -22807,10 +22824,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#system-properties" class="md-nav__link">
+  <a href="#connection-to-the-acl-service" class="md-nav__link">
     <span class="md-ellipsis">
       
-        System Properties
+        Connection to the ACL service
       
     </span>
   </a>
@@ -22829,10 +22846,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#environment-variables" class="md-nav__link">
+  <a href="#startup-check" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Environment variables
+        Startup check
       
     </span>
   </a>
@@ -22840,10 +22857,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#behind-a-reverse-proxy" class="md-nav__link">
+  <a href="#http-client" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Behind a reverse proxy
+        HTTP client
       
     </span>
   </a>
@@ -22851,10 +22868,22 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#setting-the-plugins-authorization-cache-expiration-time" class="md-nav__link">
+  <a href="#authorization-cache" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Setting the plugin's authorization cache expiration time
+        Authorization cache
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Authorization cache">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rule-changes-made-outside-geoserver" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rule changes made outside GeoServer
       
     </span>
   </a>
@@ -22863,6 +22892,22 @@
         
       </ul>
     </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-from-30" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading from 3.0
+      
+    </span>
+  </a>
   
 </li>
       
@@ -30295,6 +30340,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Installation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#behind-a-reverse-proxy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Behind a reverse proxy
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -30310,10 +30372,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#system-properties" class="md-nav__link">
+  <a href="#connection-to-the-acl-service" class="md-nav__link">
     <span class="md-ellipsis">
       
-        System Properties
+        Connection to the ACL service
       
     </span>
   </a>
@@ -30332,10 +30394,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#environment-variables" class="md-nav__link">
+  <a href="#startup-check" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Environment variables
+        Startup check
       
     </span>
   </a>
@@ -30343,10 +30405,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#behind-a-reverse-proxy" class="md-nav__link">
+  <a href="#http-client" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Behind a reverse proxy
+        HTTP client
       
     </span>
   </a>
@@ -30354,10 +30416,22 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#setting-the-plugins-authorization-cache-expiration-time" class="md-nav__link">
+  <a href="#authorization-cache" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Setting the plugin's authorization cache expiration time
+        Authorization cache
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Authorization cache">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rule-changes-made-outside-geoserver" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rule changes made outside GeoServer
       
     </span>
   </a>
@@ -30366,6 +30440,22 @@
         
       </ul>
     </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-from-30" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading from 3.0
+      
+    </span>
+  </a>
   
 </li>
       
@@ -30396,66 +30486,191 @@
 
 <h1 id="geoserver-access-control-list-authorization">GeoServer Access Control List authorization<a class="headerlink" href="#geoserver-access-control-list-authorization" title="Permanent link">&para;</a></h1>
 <p><a href="https://github.com/geoserver/geoserver-acl">GeoServer ACL</a> is an advanced authorization system for GeoServer.</p>
-<p>The source code for this plugin resides on the <a href="https://github.com/geoserver/geoserver-acl/tree/main/src/plugin">geoserver-acl</a> project code base, where it's <a href="https://github.com/geoserver/geoserver-acl/actions/workflows/build-plugin.yaml">tested</a> against the stable, development, and maintenance versions of GeoServer.</p>
-<p>This community module hence only runs a <a href="https://testcontainers.com/">Testcontainers</a> based integration test suite, using the <a href="https://hub.docker.com/r/geoservercloud/geoserver-acl/tags">geoservercloud/geoserver-acl</a> Docker image for the dependency version defined in this project's <code>pom.xml</code>.</p>
+<p>The plugin asks a GeoServer ACL service for the authorization of each request, and caches the decisions. The ACL
+service, and the Java client used by the plugin, come from the <a href="https://github.com/geoserver/geoserver-acl">geoserver-acl</a>
+project. The integration tests of this community module run the
+<a href="https://hub.docker.com/r/geoservercloud/geoserver-acl/tags">geoservercloud/geoserver-acl</a> Docker image of the version
+set in its <code>pom.xml</code>, with <a href="https://testcontainers.com/">Testcontainers</a>.</p>
 <h2 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">&para;</a></h2>
 <p>The plugin <code>.zip</code> file is to be installed as usual, un-zipping it inside the GeoServer <code>WEB-INF/lib</code> folder.</p>
-<p>The GeoServer ACL service is distributed as a Docker image in dockerhub: <a href="https://hub.docker.com/r/geoservercloud/geoserver-acl/tags">geoservercloud/geoserver-acl</a></p>
-<p>For the plugin to work in GeoServer, you need a running GeoServer ACL service.</p>
-<p>Please check the accompanying <a href="https://github.com/geoserver/geoserver/blob/main/doc/en/user/docs/community/acl/compose.yml">compose.yml</a> example docker composition for a complete set up.</p>
+<p>For the plugin to work in GeoServer, you need a running GeoServer ACL service. The service is distributed as a Docker
+image in dockerhub: <a href="https://hub.docker.com/r/geoservercloud/geoserver-acl/tags">geoservercloud/geoserver-acl</a>. The
+<a href="https://geoserver.org/geoserver-acl/">GeoServer ACL documentation</a> describes its installation and configuration.</p>
+<p>Please check the accompanying <a href="https://github.com/geoserver/geoserver/blob/main/src/community/acl/assembly/compose.yml">compose.yml</a> example docker composition for a complete set up.</p>
+<h3 id="behind-a-reverse-proxy">Behind a reverse proxy<a class="headerlink" href="#behind-a-reverse-proxy" title="Permanent link">&para;</a></h3>
+<p>ACL rules can limit access by source IP address range. Behind a reverse proxy on another host or container, list the proxy in <code>GEOSERVER_TRUSTED_PROXIES</code>, otherwise the rules match the proxy address instead of the client. See <a href="../../production/misc/#client-address-behind-a-reverse-proxy">Client address behind a reverse proxy</a> for more examples, including Docker and Kubernetes.</p>
 <h2 id="plugin-configuration">Plugin Configuration<a class="headerlink" href="#plugin-configuration" title="Permanent link">&para;</a></h2>
-<p>The GeoServer ACL plugin requires GeoServer to be run with some System properties or environment variables to set up the ACL API client target URL and credentials.</p>
-<h3 id="system-properties">System Properties<a class="headerlink" href="#system-properties" title="Permanent link">&para;</a></h3>
-<p>If you choose to use Java System properties, add the following ones to the GeoServer JVM parameters, with the appropriate values:</p>
+<p>The plugin reads its settings from Java system properties or environment variables of GeoServer. An environment
+variable sets the property of the same name in upper case, with underscores in place of dots and dashes. Durations are
+ISO-8601, such as <code>PT30S</code>, and an empty value keeps the default.</p>
+<h3 id="connection-to-the-acl-service">Connection to the ACL service<a class="headerlink" href="#connection-to-the-acl-service" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>-Dgeoserver.acl.client.basePath<span class="o">=</span>https://example.com/acl/api
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>-Dgeoserver.acl.client.username<span class="o">=</span>geoserver
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>-Dgeoserver.acl.client.password<span class="o">=</span>ch4ng3m3
 </code></pre></div>
+<p>In production, environment variables let the sensitive values come from Docker or Kubernetes secrets:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">GEOSERVER_ACL_CLIENT_BASEPATH</span><span class="o">=</span>https://example.com/acl/api
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">GEOSERVER_ACL_CLIENT_USERNAME</span><span class="o">=</span>geoserver
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nb">export</span><span class="w"> </span><span class="nv">GEOSERVER_ACL_CLIENT_PASSWORD</span><span class="o">=</span>ch4ng3m3
+</code></pre></div>
 <h3 id="disabling-the-plugin">Disabling the plugin<a class="headerlink" href="#disabling-the-plugin" title="Permanent link">&para;</a></h3>
-<p>The <code>geoserver.acl.client.enabled</code> config property defaults to <code>true</code> so it's not required for the plugin to run. In order to completely disable the plugin, set it to <code>false</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>-Dgeoserver.acl.client.enabled<span class="o">=</span><span class="nb">false</span>
+<p>The plugin runs unless <code>geoserver.acl.enabled</code> is <code>false</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>-Dgeoserver.acl.enabled<span class="o">=</span><span class="nb">false</span>
 </code></pre></div>
-<h3 id="environment-variables">Environment variables<a class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h3>
-<p>In production environments it's usually more convenient to control configuration options through environment variables, where sensitive values can be obtained from docker/kubernetes secrets.</p>
-<p>All the system properties mentioned above can be mapped to environment variables by changing their names to upper case and replacing dots by underscores:</p>
-<p>For example:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">GEOSERVER_ACL_CLIENT_ENABLED</span><span class="o">=</span><span class="nb">false</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">GEOSERVER_ACL_CLIENT_BASEPATH</span><span class="o">=</span>https://example.com/acl/api
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nb">export</span><span class="w"> </span><span class="nv">GEOSERVER_ACL_CLIENT_USERNAME</span><span class="o">=</span>geoserver
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="nb">export</span><span class="w"> </span><span class="nv">GEOSERVER_ACL_CLIENT_PASSWORD</span><span class="o">=</span>ch4ng3m3
+<h3 id="startup-check">Startup check<a class="headerlink" href="#startup-check" title="Permanent link">&para;</a></h3>
+<p>At startup, the plugin checks that the ACL service answers before GeoServer comes up:</p>
+<ul>
+<li><code>geoserver.acl.client.startupCheck</code>: whether to check the service at startup, <code>true</code> by default. Set it to
+  <code>false</code> to let GeoServer start while the service is unreachable, for example when the service starts after
+  GeoServer.</li>
+<li><code>geoserver.acl.client.initTimeout</code>: seconds to wait for the service at startup, <code>5</code> by default. Raise it when
+  the service starts slower than GeoServer.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">GEOSERVER_ACL_CLIENT_STARTUPCHECK</span><span class="o">=</span><span class="nb">false</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">GEOSERVER_ACL_CLIENT_INITTIMEOUT</span><span class="o">=</span><span class="m">60</span>
 </code></pre></div>
-<p>And so on.</p>
-<h3 id="behind-a-reverse-proxy">Behind a reverse proxy<a class="headerlink" href="#behind-a-reverse-proxy" title="Permanent link">&para;</a></h3>
-<p>ACL rules can limit access by source IP address range. Behind a reverse proxy on another host or container, list the proxy in <code>GEOSERVER_TRUSTED_PROXIES</code>, otherwise the rules match the proxy address instead of the client. See <a href="../../production/misc/#client-address-behind-a-reverse-proxy">Client address behind a reverse proxy</a> for more examples, including Docker and Kubernetes.</p>
-<h3 id="setting-the-plugins-authorization-cache-expiration-time">Setting the plugin's authorization cache expiration time<a class="headerlink" href="#setting-the-plugins-authorization-cache-expiration-time" title="Permanent link">&para;</a></h3>
-<p>The GeoServer ACL API plugin implements a local cache for authorization requests/responses, that has a default <code>30</code> seconds expiration time.</p>
-<p>The cache "expiration time", or "time to live", can be changed through the <code>Dgeoserver.acl.client.cache.ttl</code> configuration property, which accepts a <code>java.time.Duration</code> string. For example:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>-Dgeoserver.acl.client.cache.ttl<span class="o">=</span>PT5S
+<h3 id="http-client">HTTP client<a class="headerlink" href="#http-client" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Property</th>
+<th style="text-align: left;">Default</th>
+<th style="text-align: left;">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>geoserver.acl.client.format</code></td>
+<td style="text-align: left;"><code>smile</code></td>
+<td style="text-align: left;">Format of the responses: <code>smile</code>, for the <a href="https://github.com/FasterXML/smile-format-specification">Smile</a> binary JSON format, or <code>json</code>. Smile responses are faster to parse: they hold areas as WKB instead of WKT.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>geoserver.acl.client.max-connections</code></td>
+<td style="text-align: left;"><code>50</code></td>
+<td style="text-align: left;">Connections to the ACL service. Calls beyond this number wait for a free connection.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>geoserver.acl.client.connect-timeout</code></td>
+<td style="text-align: left;"><code>PT5S</code></td>
+<td style="text-align: left;">Time to open a connection.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>geoserver.acl.client.pool-timeout</code></td>
+<td style="text-align: left;"><code>PT30S</code></td>
+<td style="text-align: left;">Time a call waits for a free connection.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>geoserver.acl.client.response-timeout</code></td>
+<td style="text-align: left;"><code>PT30S</code></td>
+<td style="text-align: left;">Time to wait for a response.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>geoserver.acl.client.idle-timeout</code></td>
+<td style="text-align: left;"><code>PT30S</code></td>
+<td style="text-align: left;">Time after which an unused connection closes.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>geoserver.acl.client.time-to-live</code></td>
+<td style="text-align: left;"><code>PT1M</code></td>
+<td style="text-align: left;">Time after which a connection closes once its call ends. New ACL instances receive calls as the connections are replaced.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>geoserver.acl.client.trust-all-certificates</code></td>
+<td style="text-align: left;"><code>false</code></td>
+<td style="text-align: left;">If <code>true</code>, the plugin accepts any certificate from an HTTPS ACL service, and skips the check of its host name. Keep <code>false</code> outside tests. To trust a private certificate authority, add it to the trust store of the JVM, set with <code>-Djavax.net.ssl.trustStore</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Requests that only read, authorization requests included, are retried once after a network failure, such as a
+connection closed by the service, or after a 429 or 503 answer. Rule changes are never retried.</p>
+<h3 id="authorization-cache">Authorization cache<a class="headerlink" href="#authorization-cache" title="Permanent link">&para;</a></h3>
+<p>The plugin caches the authorization decisions of the ACL service.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Property</th>
+<th style="text-align: left;">Default</th>
+<th style="text-align: left;">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>geoserver.acl.client.cache.ttl</code></td>
+<td style="text-align: left;"><code>PT30S</code></td>
+<td style="text-align: left;">Time after which a cached decision expires, or <code>none</code>. <code>PT0S</code> caches nothing.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>geoserver.acl.client.cache.idle-expiry</code></td>
+<td style="text-align: left;"><code>none</code></td>
+<td style="text-align: left;">Time after which an unused decision leaves the cache, or <code>none</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>geoserver.acl.client.cache.heap-percent</code></td>
+<td style="text-align: left;"><code>10</code></td>
+<td style="text-align: left;">Share of the heap for the data access decisions and their areas, from 1 to 100. Equal areas are held once, and take at most three quarters of this share.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>geoserver.acl.client.cache.max-weight</code></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Memory limit of the data access decisions and their areas, such as <code>512MB</code>. It overrides <code>heap-percent</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>geoserver.acl.client.cache.max-entries</code></td>
+<td style="text-align: left;"><code>10000</code></td>
+<td style="text-align: left;">Entry limit of the workspace admin decisions, and of the access summaries.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>geoserver.acl.client.cache.executor</code></td>
+<td style="text-align: left;"><code>auto</code></td>
+<td style="text-align: left;">Threads computing the decisions missing from the cache: <code>auto</code> uses virtual threads on Java 24 and later, <code>virtual</code> always, <code>pool</code> never.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>geoserver.acl.client.cache.pool-size</code></td>
+<td style="text-align: left;">twice the processors, at least 16</td>
+<td style="text-align: left;">Threads of the <code>pool</code> executor. With a wait timeout, up to 1,000 loads wait for a free thread, and a request that needs another load fails at once.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>geoserver.acl.client.cache.wait-timeout</code></td>
+<td style="text-align: left;"><code>PT10S</code></td>
+<td style="text-align: left;">Longest time a request waits for its decision, as a duration above zero, or <code>none</code>. The limit applies to each wait: if the area of a cached decision left the cache, the request waits for the area again. When the time runs out, the request fails, as it does when the ACL service cannot be reached, and the decision enters the cache once it arrives.</td>
+</tr>
+</tbody>
+</table>
+<p>GeoServer logs each request failed on the wait timeout as a warning, under the
+<code>org.geoserver.acl.authorization.cache</code> logger.</p>
+<p>Duration examples:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>"PT20.345S" -- parses as "20.345 seconds"
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>"PT15M"     -- parses as "15 minutes" (where a minute is 60 seconds)
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>"PT10H"     -- parses as "10 hours" (where an hour is 3600 seconds)
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>"P2D"       -- parses as "2 days" (where a day is 24 hours or 86400 seconds)
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>"P2DT3H4M"  -- parses as "2 days, 3 hours and 4 minutes"
 </code></pre></div>
-<p>or</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">GEOSERVER_ACL_CLIENT_CACHE_TTL</span><span class="o">=</span>PT5S
+<h4 id="rule-changes-made-outside-geoserver">Rule changes made outside GeoServer<a class="headerlink" href="#rule-changes-made-outside-geoserver" title="Permanent link">&para;</a></h4>
+<p>A cached decision serves the requests until it expires. A rule changed directly through the ACL REST API, outside
+GeoServer, takes effect in GeoServer once the cached decisions expire, after <code>ttl</code>. If you manage rules through the
+ACL service API, you might want a shorter <code>ttl</code>.</p>
+<p>You can also clear the cache through the <code>/rest/reset</code> endpoint of the GeoServer REST API. For example:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>curl<span class="w"> </span>-u<span class="w"> </span>admin:geoserver<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s2">"http://localhost:8080/geoserver/rest/reset"</span>
 </code></pre></div>
-<p>will set the cache TTL to <code>5</code> seconds.</p>
-<p>Examples:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>"PT20.345S" -- parses as "20.345 seconds"
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>"PT15M"     -- parses as "15 minutes" (where a minute is 60 seconds)
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>"PT10H"     -- parses as "10 hours" (where an hour is 3600 seconds)
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>"P2D"       -- parses as "2 days" (where a day is 24 hours or 86400 seconds)
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>"P2DT3H4M"  -- parses as "2 days, 3 hours and 4 minutes"
-</code></pre></div>
-<p>This is <strong>important</strong> because the cache TTL will impact the latency for GeoServer to respond to data access or workspace admin access rules modified or deleted directly through the ACL REST API that happen outside GeoServer.</p>
-<p>If you're implementing a workflow where you're managing ACL rules directly through the ACL service API, you might want to set a shorter cache TTL.</p>
-<p>Alternatively, you can introduce a direct call to the GeoServer REST API to force clearing the cache using the <code>/rest/reset</code> endpoint. For example:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>curl<span class="w"> </span>-u<span class="w"> </span>admin:geoserver<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s2">"http://localhost:8080/geoserver/rest/reset"</span>
-</code></pre></div>
-<p>The web user interface can also be used to clear out the caches through the "Server Status" page, clicking the <code>Resource Cache -&gt; Clear</code> button.</p>
-<p>In either case, you'd see a message like the following in the GeoServer logs, provided the logging configuration enables the info level for the <code>org.geoserver.acl.authorization.cache</code> topic:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>INFO   [org.geoserver.acl.authorization.cache] - evicted 56 cached ACL authorizations
+<p>The web user interface clears the caches too, with the <code>Resource Cache -&gt; Clear</code> button of the "Server Status" page.</p>
+<p>In either case, the GeoServer logs show a message like the following, provided the logging configuration enables the
+info level for the <code>org.geoserver.acl.authorization.cache</code> logger:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>INFO   [org.geoserver.acl.authorization.cache] - evicted 56 cached ACL authorizations
 </code></pre></div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>The cache time to live is not a problem when the plugin runs in <a href="https://github.com/geoserver/geoserver-cloud">GeoServer Cloud</a>, because the ACL Service integrates with the <em>GeoServer Cloud</em> event bus, and notifies all the running pods when a data access or admin access rule is changed, and the GeoServer microservices react immediately clearing out the authorization cache.</p>
 </div>
+<h2 id="upgrading-from-30">Upgrading from 3.0<a class="headerlink" href="#upgrading-from-30" title="Permanent link">&para;</a></h2>
+<p>The <a href="https://geoserver.org/geoserver-acl/admin_guide/upgrading/">upgrade notes of GeoServer ACL</a> list the changes of
+3.1. For the plugin:</p>
+<ul>
+<li>The plugin checks the certificate of an HTTPS ACL service against the trust store of the JVM, and checks its host
+  name. The 3.0 plugin accepted any certificate.</li>
+<li>A request waits at most 10 seconds for its authorization decision, then fails.</li>
+<li>The plugin asks for responses in <a href="https://github.com/FasterXML/smile-format-specification">Smile</a>, a binary JSON format, with JSON as a fallback. Set
+  <code>geoserver.acl.client.format=json</code> for JSON responses.</li>
+</ul>
 
 
 

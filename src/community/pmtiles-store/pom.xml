@@ -17,7 +17,7 @@
   <name>GeoServer PMTiles store Extension</name>
 
   <properties>
-    <tileverse-geoserver.version>2.28.6</tileverse-geoserver.version>
+    <tileverse-geoserver.version>2.28.6.1</tileverse-geoserver.version>
   </properties>
 
   <dependencies>

@@ -6,10 +6,14 @@ package org.geoserver.pmtiles.web.data;
 
 import io.tileverse.geoserver.web.storage.StorageAwareDataStoreEditPanel;
 import io.tileverse.geoserver.web.storage.StorageParamsPanel.BackendSelection;
+import io.tileverse.geoserver.web.storage.browser.PickMode;
+import io.tileverse.geoserver.web.storage.browser.StorageBrowsing;
 import io.tileverse.storage.StorageConfig;
 import java.io.Serializable;
 import java.net.URI;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.markup.html.panel.Panel;
 import org.apache.wicket.model.IModel;
@@ -21,12 +25,15 @@ import org.geotools.pmtiles.store.PMTilesDataStoreFactory;
 /**
  * Specific edit panel for Protomaps PMTiles data stores. The shared storage section from
  * {@code tileverse-geoserver-storage-web} renders the provider selector and the selected backend's connection fields.
+ * The URI field browses for one PMTiles file, with the columns of {@link PMTilesFileColumns}.
  *
  * @see PMTilesDataStoreFactory
  */
 // S110: the GeoServer/Wicket panel hierarchy (DefaultDataStoreEditPanel) exceeds Sonar's parent-count limit.
 @SuppressWarnings({"serial", "java:S110"})
 public class PMTilesDataStoreEditPanel extends StorageAwareDataStoreEditPanel {
+
+    private static final String LOCATION_KEY = PMTilesDataStoreFactory.URIP.key;
 
     /**
      * Creates a new PMTiles-specific parameters panel with a list of input fields matching the
@@ -37,7 +44,16 @@ public class PMTilesDataStoreEditPanel extends StorageAwareDataStoreEditPanel {
      *     edited
      */
     public PMTilesDataStoreEditPanel(final String componentId, final Form<DataStoreInfo> storeEditForm) {
-        super(componentId, storeEditForm, BackendSelection.SINGLE_PROVIDER, true);
+        super(componentId, storeEditForm, BackendSelection.SINGLE_PROVIDER, true, List.of(LOCATION_KEY));
+    }
+
+    @Override
+    protected Optional<StorageBrowsing> browsing(String locationKey) {
+        if (!LOCATION_KEY.equals(locationKey)) {
+            return Optional.empty();
+        }
+        StorageBrowsing browsing = StorageBrowsing.of(PickMode.FILE, new PMTilesFileColumns());
+        return Optional.of(browsing);
     }
 
     @Override

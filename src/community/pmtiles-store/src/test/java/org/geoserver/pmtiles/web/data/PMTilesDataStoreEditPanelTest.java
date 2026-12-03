@@ -12,6 +12,9 @@ import static org.junit.Assert.assertTrue;
 
 import io.tileverse.geoserver.web.storage.Select2ChoiceParamPanel;
 import io.tileverse.geoserver.web.storage.StorageParamsPanel;
+import io.tileverse.geoserver.web.storage.browser.PickMode;
+import io.tileverse.geoserver.web.storage.browser.StorageBrowsing;
+import io.tileverse.geoserver.web.storage.browser.StorageLocationField;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -67,7 +70,7 @@ public class PMTilesDataStoreEditPanelTest extends GeoServerWicketTestSupport {
         startNewPage();
         Map<String, Component> panels = paramPanelsByName();
 
-        assertVisibility(panels, "namespace", true);
+        assertVisibility(panels, "namespace", false);
         assertVisibility(panels, "pmtiles", true);
         assertStorageVisibility(CACHING_ENABLED, false);
         PROVIDER_REPRESENTATIVE_PARAMS.forEach(param -> assertStorageVisibility(param, false));
@@ -202,6 +205,19 @@ public class PMTilesDataStoreEditPanelTest extends GeoServerWicketTestSupport {
         assertEquals(
                 "http://localhost:1",
                 String.valueOf(info.getConnectionParameters().get(S3_ENDPOINT)));
+    }
+
+    @Test
+    public void pmtilesRowBrowsesOneFile() {
+        startNewPage();
+        assertTrue(paramPanelsByName().get("pmtiles") instanceof StorageLocationField);
+
+        PMTilesDataStoreEditPanel panel =
+                (PMTilesDataStoreEditPanel) tester.getComponentFromLastRenderedPage("dataStoreForm:parametersPanel");
+        StorageBrowsing browsing = panel.browsing("pmtiles").orElseThrow();
+        assertEquals(PickMode.FILE, browsing.pickMode());
+        assertTrue(browsing.columns() instanceof PMTilesFileColumns);
+        assertTrue(panel.browsing("namespace").isEmpty());
     }
 
     private void setParam(FormTester form, Component panel, String value) {

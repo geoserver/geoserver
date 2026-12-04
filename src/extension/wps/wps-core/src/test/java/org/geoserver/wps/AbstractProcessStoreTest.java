@@ -4,14 +4,21 @@
  */
 package org.geoserver.wps;
 
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
+import java.util.Date;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.geoserver.wps.executor.ExecutionStatus;
 import org.geoserver.wps.executor.ProcessState;
+import org.geoserver.wps.executor.ProcessStatusTracker;
 import org.geotools.api.data.Query;
 import org.geotools.api.filter.Filter;
 import org.geotools.api.filter.FilterFactory;
@@ -24,6 +31,8 @@ import org.geotools.filter.text.cql2.CQLException;
 import org.geotools.filter.text.ecql.ECQL;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.context.support.GenericApplicationContext;
 
 /**
  * Base class for status store tests
@@ -33,6 +42,11 @@ import org.junit.Test;
 public abstract class AbstractProcessStoreTest {
 
     static final FilterFactory FF = CommonFactoryFinder.getFilterFactory();
+
+    static final long MINUTE = 60 * 1000;
+
+    /** Whole seconds, as some databases store timestamps with less than millisecond precision */
+    static final Date HOUR_AGO = new Date((System.currentTimeMillis() / 1000 - 3600) * 1000);
 
     protected ProcessStatusStore store;
 
@@ -166,5 +180,111 @@ public abstract class AbstractProcessStoreTest {
         assertEquals(1, statuses.size());
         assertEquals("incorrect status", status, statuses.get(0));
         assertNotSame(status, statuses.get(0));
+    }
+
+    @Test
+    public void testTouch() {
+        s3.setLastUpdated(HOUR_AGO);
+        store.save(s3);
+        Date beforeTouch = new Date(System.currentTimeMillis() / 1000 * 1000);
+
+        store.touch(s3.getExecutionId());
+
+        ExecutionStatus touched = store.get(s3.getExecutionId());
+        assertThat(touched.getLastUpdated(), greaterThanOrEqualTo(beforeTouch));
+        assertEquals(ProcessState.RUNNING, touched.getPhase());
+        assertEquals(50f, touched.getProgress(), 0f);
+        assertEquals("Having fun", touched.getTask());
+    }
+
+    /** Touching a completed execution leaves it unchanged, so a heartbeat never revives a finished status */
+    @Test
+    public void testTouchCompleted() {
+        s2.setLastUpdated(HOUR_AGO);
+        store.save(s2);
+
+        store.touch(s2.getExecutionId());
+
+        ExecutionStatus untouched = store.get(s2.getExecutionId());
+        assertEquals(HOUR_AGO, untouched.getLastUpdated());
+        assertEquals(ProcessState.FAILED, untouched.getPhase());
+    }
+
+    /** A touch on an execution whose status was removed leaves no status behind */
+    @Test
+    public void testTouchMissing() {
+        store.touch("missing");
+
+        assertNull(store.get("missing"));
+    }
+
+    /** The cleanup removes expired statuses in every phase, including the status of an execution that died */
+    @Test
+    public void testCleanExpiredStatuses() {
+        s2.setLastUpdated(HOUR_AGO);
+        store.save(s2);
+        s3.setLastUpdated(HOUR_AGO);
+        store.save(s3);
+
+        trackerOn(store).cleanExpiredStatuses(System.currentTimeMillis() - 5 * MINUTE);
+
+        assertEquals(Set.of("abcde1", "abcde4"), executionIds(store.list(Query.ALL)));
+    }
+
+    /** A progress event on an execution whose status was removed stops the execution, and leaves no status behind */
+    @Test
+    public void testProgressRemovedStatus() {
+        ExecutionStatus removed = new ExecutionStatus(new NameImpl("test"), "removed", true);
+
+        trackerOn(store).progress(new ProcessEvent(removed, null));
+
+        assertEquals(ProcessState.DISMISSING, removed.getPhase());
+        assertNull(store.get("removed"));
+    }
+
+    /** An execution whose status was removed leaves no status behind when it succeeds */
+    @Test
+    public void testSucceededRemovedStatus() {
+        ExecutionStatus removed = new ExecutionStatus(new NameImpl("test"), "removed", true);
+        removed.setPhase(ProcessState.SUCCEEDED);
+
+        trackerOn(store).succeeded(new ProcessEvent(removed, null));
+
+        assertNull(store.get("removed"));
+    }
+
+    /** A failure reported after the status was removed does not save it back */
+    @Test
+    public void testFailedRemovedStatus() {
+        ExecutionStatus removed = new ExecutionStatus(new NameImpl("test"), "removed", true);
+        removed.setPhase(ProcessState.FAILED);
+
+        trackerOn(store).failed(new ProcessEvent(removed, null));
+
+        assertNull(store.get("removed"));
+    }
+
+    @Test
+    public void testGetRunningExecutionIds() {
+        assertEquals(Set.of("abcde1", "abcde3", "abcde4"), trackerOn(store).getRunningExecutionIds());
+    }
+
+    private static Set<String> executionIds(List<ExecutionStatus> statuses) {
+        return statuses.stream().map(ExecutionStatus::getExecutionId).collect(Collectors.toSet());
+    }
+
+    private static ProcessStatusTracker trackerOn(ProcessStatusStore store) {
+        try (GenericApplicationContext context = new GenericApplicationContext()) {
+            // prototype scope keeps the store out of the GeoServerExtensions singleton cache, shared by all contexts
+            context.registerBean(
+                    "statusStore",
+                    ProcessStatusStore.class,
+                    () -> store,
+                    bd -> bd.setScope(BeanDefinition.SCOPE_PROTOTYPE));
+            context.refresh();
+            ProcessStatusTracker tracker = new ProcessStatusTracker();
+            tracker.setApplicationContext(context);
+            return tracker;
+        }
     }
 }

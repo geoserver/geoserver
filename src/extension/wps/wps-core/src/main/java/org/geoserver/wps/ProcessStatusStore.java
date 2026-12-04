@@ -19,6 +19,13 @@ public interface ProcessStatusStore {
     /** Retrieves a specific status by id */
     ExecutionStatus get(String executionId);
 
+    /**
+     * Sets the last updated time of an execution to now, leaving completed or missing executions and all other fields
+     * untouched. The check and the update must be one atomic operation, so that a status saved meanwhile by another
+     * thread or cluster node is never overwritten.
+     */
+    void touch(String executionId);
+
     /** Removes a specific status by id */
     ExecutionStatus remove(String executionId);
 

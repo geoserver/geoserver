@@ -9,6 +9,8 @@ import static org.junit.Assert.assertEquals;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Properties;
+import java.util.Set;
+import java.util.stream.Collectors;
 import net.opengis.ows11.CodeType;
 import net.opengis.ows11.Ows11Factory;
 import net.opengis.wps10.ComplexDataType;
@@ -25,6 +27,7 @@ import org.geotools.api.data.DataStoreFinder;
 import org.geotools.api.filter.Filter;
 import org.geotools.data.DataUtilities;
 import org.geotools.feature.NameImpl;
+import org.geotools.jdbc.JDBCDataStore;
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Test;
@@ -89,6 +92,19 @@ public abstract class AbstractJDBCStatusStoreTest extends AbstractProcessStoreTe
         // clean up the DB
         if (statusStore != null) statusStore.remove(Filter.INCLUDE);
         if (datastore != null) datastore.dispose();
+    }
+
+    @Test
+    public void testIndexes() throws IOException {
+        String table = statusStore.actualStatusName;
+        Set<String> indexed = ((JDBCDataStore) datastore)
+                .getIndexes(table).stream()
+                        // skips the primary key index, which some databases list too
+                        .filter(index -> !index.isUnique())
+                        .flatMap(index -> index.getAttributes().stream())
+                        .map(String::toLowerCase)
+                        .collect(Collectors.toSet());
+        assertEquals(Set.of("processid", "lastupdated"), indexed);
     }
 
     @Test

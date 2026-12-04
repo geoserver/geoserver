@@ -15,6 +15,7 @@ import com.hazelcast.query.impl.predicates.TruePredicate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -96,6 +97,11 @@ public class HazelcastStatusStore implements ProcessStatusStore {
                 succeded = previous == null;
             }
         }
+    }
+
+    @Override
+    public void touch(String executionId) {
+        statuses.executeOnKey(executionId, new TouchingEntryProcessor(System.currentTimeMillis()));
     }
 
     @Override
@@ -307,6 +313,32 @@ public class HazelcastStatusStore implements ProcessStatusStore {
                 }
             }
             return this.filter;
+        }
+    }
+
+    /**
+     * Refreshes the last updated time of an execution that has not completed yet. Hazelcast runs it on the partition
+     * thread that owns the entry, one operation at a time, so it cannot overwrite a status saved meanwhile.
+     */
+    private static class TouchingEntryProcessor implements EntryProcessor<String, ExecutionStatus, Void> {
+
+        private static final long serialVersionUID = 1L;
+
+        // taken by the caller, as Hazelcast runs the processor again on the backup member
+        private final long now;
+
+        TouchingEntryProcessor(long now) {
+            this.now = now;
+        }
+
+        @Override
+        public Void process(Entry<String, ExecutionStatus> entry) {
+            ExecutionStatus status = entry.getValue();
+            if (status != null && !status.getPhase().isExecutionCompleted()) {
+                status.setLastUpdated(new Date(now));
+                entry.setValue(status);
+            }
+            return null;
         }
     }
 

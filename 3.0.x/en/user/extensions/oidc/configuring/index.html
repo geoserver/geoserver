@@ -19112,6 +19112,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#oidc_env_parametrization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Environment parametrization
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -30417,6 +30428,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#oidc_env_parametrization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Environment parametrization
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -30565,6 +30587,15 @@
 <li><strong>Proxy Base URL from GeoServer's Global Settings</strong> --- the value configured in <strong>Server &gt; Global Settings</strong> (stored in <code>global.xml</code>).</li>
 <li><strong>Current HTTP request context</strong> --- derived from the incoming request when no proxy base URL is configured.</li>
 </ol>
+<p>The Proxy Base URL is read the same way as for the OGC services:</p>
+<ul>
+<li><a href="../../../datadirectory/configtemplate/">Environment parametrization</a> applies to it. With <code>-DALLOW_ENV_PARAMETRIZATION=true</code> a value such as <code>${PUBLIC_URL}/geoserver</code> is resolved from the environment.</li>
+<li>With <a href="../../../configuration/globalsettings/#config_globalsettings_proxy_headers">Use headers for Proxy URL</a> enabled, a template such as <code>${X-Forwarded-Proto}://${X-Forwarded-Host}/geoserver</code> is filled in from the headers of each request. A request without those headers, or whose headers do not make a valid <code>http</code> or <code>https</code> URL, uses its own URL.</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>With <strong>Use headers for Proxy URL</strong> the public URL of GeoServer is taken from the headers of each request, and the redirect URIs sent to the identity provider follow it. Enable it only when every request reaches GeoServer through a reverse proxy that sets these headers itself, replacing whatever the client sent. The same care applies when no Proxy Base URL is set at all, because the URL of a request comes from its <code>Host</code> header: where GeoServer is published under one address, set that address as a fixed Proxy Base URL. In every case register the exact redirect URIs of GeoServer with the identity provider, without wildcards, so that it refuses any other.</p>
+</div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>The Redirect Base URI is resolved <strong>dynamically</strong>. If the administrator changes the global Proxy Base URL or the <code>PROXY_BASE_URL</code> environment variable, the OIDC filter will pick up the change automatically without requiring a re-save of the filter configuration.</p>
@@ -30608,6 +30639,47 @@
 <p class="admonition-title">Tip</p>
 <p>The After-Logout Redirect URI must be registered with your IDP as a permitted post-logout redirect URI. Check your IDP's client configuration.</p>
 </div>
+<h3 id="oidc_env_parametrization">Environment parametrization<a class="headerlink" href="#oidc_env_parametrization" title="Permanent link">&para;</a></h3>
+<p>The text fields of the filter can hold <code>${...}</code> placeholders, so that the same configuration can be used in several environments. They are resolved when GeoServer runs with <a href="../../../datadirectory/configtemplate/">environment parametrization</a> enabled:</p>
+<div class="highlight"><pre><span></span><code>-DALLOW_ENV_PARAMETRIZATION=true
+</code></pre></div>
+<p>A placeholder takes its value from a Java system property, from an environment variable or from the <code>geoserver-environment.properties</code> file. For example, with <code>AUTH_SERVER_URL</code> and <code>AUTH_REALM</code> set in the environment of a container, the endpoints of a Keycloak realm can be written as:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Client ID</td>
+<td><code>${OIDC_CLIENT_ID}</code></td>
+</tr>
+<tr>
+<td>Client Secret</td>
+<td><code>${OIDC_CLIENT_SECRET}</code></td>
+</tr>
+<tr>
+<td>Access Token URI</td>
+<td><code>${AUTH_SERVER_URL}/realms/${AUTH_REALM}/protocol/openid-connect/token</code></td>
+</tr>
+<tr>
+<td>User Authorization URI</td>
+<td><code>${AUTH_SERVER_URL}/realms/${AUTH_REALM}/protocol/openid-connect/auth</code></td>
+</tr>
+</tbody>
+</table>
+<p>The filter works with the resolved values. The configuration page, and the <code>config.xml</code> file of the filter in the data directory, keep the placeholders.</p>
+<ul>
+<li>When the filter is saved, the checks on its fields apply to the resolved values, for example that an endpoint is a valid <code>https</code> URL. The placeholders must have a value in the environment where the filter is saved.</li>
+<li>A placeholder that has no value is left as it is written, and the filter would use that text. GeoServer logs a warning with the names of the fields concerned when it sets up the filter.</li>
+<li>A placeholder can carry a default, as in <code>${OIDC_SCOPES:openid}</code>, used when nothing gives it a value.</li>
+<li>A variable that is set, but empty, counts as one with no value: a placeholder cannot empty a field. This keeps an empty variable from lifting a restriction, such as the tenant of a Microsoft filter.</li>
+<li>The names of the user group service and of the role service chosen for a role source are not resolved.</li>
+<li>The <strong>Discover</strong> button needs an actual URL. It fills the endpoint fields with the URLs the provider returns, so write the endpoints by hand to keep placeholders in them.</li>
+<li>The redirect URIs are not written in the filter, they follow the Proxy Base URL: see <a href="#oidc_redirect_base_uri">Redirect Base URI</a>.</li>
+</ul>
 <h2 id="oidc_admin_accounts">Built-in administrator accounts<a class="headerlink" href="#oidc_admin_accounts" title="Permanent link">&para;</a></h2>
 <p>GeoServer ships with two built-in accounts whose names carry special weight: <code>admin</code>, the default administrator held in the user/group service, and <code>root</code>, the emergency account backed by the master password. An identity provider is free to issue a token for a user called <code>admin</code>, and without a rule for it that token would silently take over the local administrator identity.</p>
 <p><img alt="" src="../img/allow-admin-login-default.png" /></p>

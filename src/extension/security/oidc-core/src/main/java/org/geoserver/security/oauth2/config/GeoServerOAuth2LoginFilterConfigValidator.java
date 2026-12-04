@@ -33,7 +33,9 @@ public class GeoServerOAuth2LoginFilterConfigValidator extends FilterConfigValid
     public void validateFilterConfig(SecurityNamedServiceConfig config) throws FilterConfigException {
 
         if (config instanceof GeoServerOAuth2LoginFilterConfig filterConfig) {
-            validateOAuth2FilterConfig(filterConfig);
+            // Check the values the filter will work with: with environment parametrization active the fields may
+            // hold placeholders, which are resolved in the copy.
+            validateOAuth2FilterConfig((GeoServerOAuth2LoginFilterConfig) filterConfig.clone(true));
         } else {
             super.validateFilterConfig(config);
         }

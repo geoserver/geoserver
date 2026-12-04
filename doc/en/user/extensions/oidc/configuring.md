@@ -111,6 +111,31 @@ Choose the appropriate behavior for your deployment:
 !!! tip
     The After-Logout Redirect URI must be registered with your IDP as a permitted post-logout redirect URI. Check your IDP's client configuration.
 
+### Environment parametrization {: #oidc_env_parametrization }
+
+The text fields of the filter can hold `${...}` placeholders, so that the same configuration can be used in several environments. They are resolved when GeoServer runs with [environment parametrization](../../datadirectory/configtemplate.md) enabled:
+
+    -DALLOW_ENV_PARAMETRIZATION=true
+
+A placeholder takes its value from a Java system property, from an environment variable or from the `geoserver-environment.properties` file. For example, with `AUTH_SERVER_URL` and `AUTH_REALM` set in the environment of a container, the endpoints of a Keycloak realm can be written as:
+
+| Field | Value |
+|-------|-------|
+| Client ID | `${OIDC_CLIENT_ID}` |
+| Client Secret | `${OIDC_CLIENT_SECRET}` |
+| Access Token URI | `${AUTH_SERVER_URL}/realms/${AUTH_REALM}/protocol/openid-connect/token` |
+| User Authorization URI | `${AUTH_SERVER_URL}/realms/${AUTH_REALM}/protocol/openid-connect/auth` |
+
+The filter works with the resolved values. The configuration page, and the `config.xml` file of the filter in the data directory, keep the placeholders.
+
+- When the filter is saved, the checks on its fields apply to the resolved values, for example that an endpoint is a valid `https` URL. The placeholders must have a value in the environment where the filter is saved.
+- A placeholder that has no value is left as it is written, and the filter would use that text. GeoServer logs a warning with the names of the fields concerned when it sets up the filter.
+- A placeholder can carry a default, as in `${OIDC_SCOPES:openid}`, used when nothing gives it a value.
+- A variable that is set, but empty, counts as one with no value: a placeholder cannot empty a field. This keeps an empty variable from lifting a restriction, such as the tenant of a Microsoft filter.
+- The names of the user group service and of the role service chosen for a role source are not resolved.
+- The **Discover** button needs an actual URL. It fills the endpoint fields with the URLs the provider returns, so write the endpoints by hand to keep placeholders in them.
+- The redirect URIs are not written in the filter, they follow the Proxy Base URL: see [Redirect Base URI](#oidc_redirect_base_uri).
+
 ## Built-in administrator accounts {: #oidc_admin_accounts }
 
 GeoServer ships with two built-in accounts whose names carry special weight: `admin`, the default administrator held in the user/group service, and `root`, the emergency account backed by the master password. An identity provider is free to issue a token for a user called `admin`, and without a rule for it that token would silently take over the local administrator identity.

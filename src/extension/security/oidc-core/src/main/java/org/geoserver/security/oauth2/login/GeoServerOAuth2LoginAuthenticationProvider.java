@@ -4,6 +4,7 @@
  */
 package org.geoserver.security.oauth2.login;
 
+import java.util.List;
 import java.util.logging.Logger;
 import org.geoserver.config.GeoServer;
 import org.geoserver.config.util.XStreamPersister;
@@ -71,6 +72,13 @@ public class GeoServerOAuth2LoginAuthenticationProvider extends AbstractFilterPr
     public GeoServerSecurityFilter createFilter(SecurityNamedServiceConfig config) {
         GeoServerOAuth2LoginFilterConfig lConfig = (GeoServerOAuth2LoginFilterConfig) config;
         LOGGER.fine("Using '" + builderBeanName + "' for filter creation");
+
+        List<String> lUnresolved = lConfig.unresolvedPlaceholders();
+        if (!lUnresolved.isEmpty()) {
+            LOGGER.warning("OIDC filter '" + lConfig.getName() + "' holds placeholders with no value in "
+                    + lUnresolved + " and will use them as they are written. Define them in the environment and"
+                    + " start GeoServer with -DALLOW_ENV_PARAMETRIZATION=true.");
+        }
 
         // Refresh redirect URIs from the current dynamic base (PROXY_BASE_URL env var, global
         // settings, etc.).  XStream deserialization bypasses the constructor, so per-provider

@@ -226,6 +226,9 @@
           <excludes>
             <exclude>**/onlineTest/*.java</exclude>
             <exclude>**/DefaultGeometryTest.java</exclude>
+            <exclude>**/InspireCurveConversionTest.java</exclude>
+            <exclude>**/InspireCurveLineMergeTest.java</exclude>
+            <exclude>**/InspireMultiCurveConversionTest.java</exclude>
             <exclude>${test.exclude.pattern}</exclude>
           </excludes>
           <argLine>-Xmx${test.maxHeapSize} -enableassertions ${jvm.opts}

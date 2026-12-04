@@ -56,6 +56,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
+import org.geoserver.config.GeoServerInfo;
 import org.geoserver.data.test.SystemTestData;
 import org.geoserver.ows.util.KvpUtils;
 import org.geoserver.platform.GeoServerExtensions;
@@ -212,6 +213,9 @@ public class GeoServerOAuth2LoginIntegrationTest extends GeoServerSystemTestSupp
     private String baseRedirectUri = "http://localhost:8080/geoserver/";
     private String reqParamNonce;
 
+    /** The headers a reverse proxy adds to the requests, for the tests that run behind one */
+    private Map<String, String> proxyHeaders = Map.of();
+
     public void setupWireMock() throws Exception {
         // Must match baseRedirectUri (without trailing slash) so that after XStream deserialization,
         // resolveBaseRedirectUri() returns the same base that the test assertions expect.
@@ -290,6 +294,13 @@ public class GeoServerOAuth2LoginIntegrationTest extends GeoServerSystemTestSupp
         www.setFilterNames("openidconnect", "anonymous");
 
         manager.saveSecurityConfig(config);
+    }
+
+    @Override
+    protected MockHttpServletRequest createRequest(String path) {
+        MockHttpServletRequest request = super.createRequest(path);
+        proxyHeaders.forEach(request::addHeader);
+        return request;
     }
 
     /** Enable the Spring Security authentication filters, we want the test to be complete and realistic */
@@ -534,6 +545,37 @@ public class GeoServerOAuth2LoginIntegrationTest extends GeoServerSystemTestSupp
         verifyLoginLogoutAndAssertProperties("Andrea", "Aime", "andrea.aime@gmail.com", null);
     }
 
+    /**
+     * The Proxy Base URL is a template made of the headers of the reverse proxy: the whole flow, logout included, must
+     * use the URL the browser knows GeoServer by, and the token request must repeat the redirect URI of the
+     * authorization request.
+     */
+    @Test
+    public void testLoginLogoutWithProxyBaseUrlFromHeaders() throws Exception {
+        // given
+        GeoServerInfo global = getGeoServer().getGlobal();
+        global.getSettings().setProxyBaseUrl("${X-Forwarded-Proto}://${X-Forwarded-Host}/geoserver");
+        global.getSettings().setUseHeadersProxyURL(true);
+        getGeoServer().save(global);
+        proxyHeaders = Map.of("X-Forwarded-Proto", "https", "X-Forwarded-Host", "gs.example.org");
+        baseRedirectUri = "https://gs.example.org/geoserver/";
+
+        openIdService.stubFor(WireMock.post(urlPathEqualTo("/token"))
+                .withBasicAuth(CLIENT_ID, CLIENT_SECRET)
+                .withRequestBody(containing("grant_type=authorization_code"))
+                .withRequestBody(containing("code=" + CODE))
+                .withRequestBody(
+                        containing(
+                                "redirect_uri=https%3A%2F%2Fgs.example.org%2Fgeoserver%2Fweb%2Flogin%2Foauth2%2Fcode%2Fopenidconnect__oidc"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                        .withTransformers("token-endpoint")));
+
+        // when
+        verifyLoginLogout();
+    }
+
     @Test
     public void testClientConfidental() throws Exception {
 
@@ -684,9 +726,7 @@ public class GeoServerOAuth2LoginIntegrationTest extends GeoServerSystemTestSupp
             assertThat(kvp, Matchers.hasEntry("client_id", CLIENT_ID));
             assertThat(
                     kvp,
-                    Matchers.hasEntry(
-                            "redirect_uri",
-                            "http://localhost:8080/geoserver/web/login/oauth2/code/openidconnect__oidc"));
+                    Matchers.hasEntry("redirect_uri", baseRedirectUri + "web/login/oauth2/code/openidconnect__oidc"));
             assertThat(kvp, Matchers.hasEntry("scope", "openid profile email phone address"));
             assertThat(kvp, Matchers.hasEntry("response_type", "code"));
 
@@ -734,6 +774,7 @@ public class GeoServerOAuth2LoginIntegrationTest extends GeoServerSystemTestSupp
             assertNotNull(location);
             kvp = KvpUtils.parseQueryString(location);
             assertThat(kvp, Matchers.hasEntry("id_token_hint", lIdTokenValue));
+            assertThat(kvp, Matchers.hasEntry("post_logout_redirect_uri", baseRedirectUri + "web/"));
         }
     }
 

@@ -9,21 +9,29 @@ import static org.geoserver.security.impl.GeoServerUser.ADMIN_USERNAME;
 import static org.geoserver.security.impl.GeoServerUser.ROOT_USERNAME;
 import static org.geoserver.security.oauth2.login.GeoServerOAuth2LoginAuthenticationFilterBuilder.DEFAULT_AUTHORIZATION_REQUEST_BASE_URI;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.Serial;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.logging.Logger;
+import java.util.regex.Pattern;
 import org.geoserver.config.GeoServer;
+import org.geoserver.ows.HTTPHeadersCollector;
+import org.geoserver.ows.URLMangler.URLType;
+import org.geoserver.ows.util.ResponseUtils;
 import org.geoserver.platform.GeoServerExtensions;
 import org.geoserver.security.config.PreAuthenticatedUserNameFilterConfig;
 import org.geoserver.security.config.SecurityAuthFilterConfig;
 import org.geoserver.security.config.SecurityConfig;
 import org.geoserver.security.oauth2.login.OAuth2ClientRegistrationId;
 import org.geoserver.security.oauth2.login.OAuth2Provider;
+import org.geotools.util.logging.Logging;
 import org.springframework.util.StringUtils;
 import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
  * Filter configuration for OAuth2 and OpenID Connect.
@@ -45,6 +53,16 @@ public class GeoServerOAuth2LoginFilterConfig extends PreAuthenticatedUserNameFi
 
     /** This is the GeoServer URL that the OIDC IDP should redirect to (with the oidc "code") */
     public static final String OIDC_INCOMING_CODE_ENDPOINT = "web/login/oauth2/code/";
+
+    private static final Logger LOGGER = Logging.getLogger(GeoServerOAuth2LoginFilterConfig.class);
+
+    /**
+     * What {@link #isPublicUrl(String)} accepts: scheme, host (a name, an IPv4 address or an IPv6 address in brackets),
+     * port and path. The path may hold the characters RFC 3986 allows in one, percent-encoded ones included.
+     */
+    private static final Pattern PUBLIC_URL = Pattern.compile(
+            "https?://(?:[a-z0-9._~-]+|\\[[0-9a-f:.]+])(?::\\d{1,5})?(?:/(?:[a-z0-9._~!$&'()*+,;=:@/-]|%[0-9a-f]{2})*)?",
+            Pattern.CASE_INSENSITIVE);
 
     // Common for all providers
     private String baseRedirectUri = resolveBaseRedirectUri();
@@ -279,36 +297,105 @@ public class GeoServerOAuth2LoginFilterConfig extends PreAuthenticatedUserNameFi
      * <ol>
      *   <li>{@code PROXY_BASE_URL} environment variable / system property (container deployments)
      *   <li>{@code proxyBaseUrl} from GeoServer settings ({@code global.xml} or per-workspace)
-     *   <li>Current HTTP request context path (when available)
+     *   <li>Current HTTP request (when available): its public URL, see {@link #publicBaseUrl(HttpServletRequest)}
      *   <li>{@link #OPENID_TEST_GS_PROXY_BASE} system property (test fallback)
      * </ol>
      *
-     * @return the resolved base URI, or {@code null} if none of the above sources provides a value
+     * <p>The Proxy Base URL of the first two steps goes through environment parametrization first, as it does for the
+     * OGC services. A value that still holds a placeholder after that is a template to fill in from the request headers
+     * (for example <code>${X-Forwarded-Proto}://${X-Forwarded-Host}/geoserver</code>): only the third step can resolve
+     * it.
+     *
+     * @return the resolved base URI, or {@code null} if none of the above sources provides a value. The value never
+     *     holds an unresolved placeholder.
      */
     private String resolveBaseRedirectUri() {
-        // 1. PROXY_BASE_URL env var / system property — highest priority, used in container
-        //    deployments where the env var overrides global.xml at runtime
-        String envProxyBase = GeoServerExtensions.getProperty("PROXY_BASE_URL");
-        if (StringUtils.hasText(envProxyBase)) {
-            return ensureTrailingSlash(envProxyBase);
-        }
+        // 1. PROXY_BASE_URL env var / system property (highest priority, used in container deployments where
+        //    the env var overrides global.xml at runtime), then
         // 2. proxyBaseUrl from GeoServer settings (global.xml or per-workspace)
-        //    In GeoServer 3.x, getProxyBaseUrl() returns Optional<String> instead of String.
-        //    Calling Optional.toString() produces "Optional[url]", so we must unwrap it.
-        GeoServer gs = GeoServerExtensions.bean(GeoServer.class);
-        if (gs != null && gs.getSettings() != null) {
-            String url = unwrapToString(gs.getSettings().getProxyBaseUrl());
-            if (StringUtils.hasText(url)) {
-                return ensureTrailingSlash(url);
-            }
+        String proxyBase = EnvironmentPlaceholders.resolve(configuredProxyBaseUrl());
+        if (StringUtils.hasText(proxyBase) && !hasPlaceholder(proxyBase)) {
+            return ensureTrailingSlash(proxyBase);
         }
         // 3. derive from current HTTP request context
-        if (RequestContextHolder.getRequestAttributes() != null) {
-            return ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString() + "/";
+        HttpServletRequest request = currentRequest();
+        if (request != null) {
+            return publicBaseUrl(request);
         }
         // 4. fallback to run tests without a full environment
         String testBase = GeoServerExtensions.getProperty(OPENID_TEST_GS_PROXY_BASE);
         return testBase != null ? ensureTrailingSlash(testBase) : null;
+    }
+
+    /** @return the Proxy Base URL as configured: the {@code PROXY_BASE_URL} property first, then the settings */
+    private static String configuredProxyBaseUrl() {
+        String envProxyBase = GeoServerExtensions.getProperty("PROXY_BASE_URL");
+        if (StringUtils.hasText(envProxyBase)) {
+            return envProxyBase;
+        }
+        // In GeoServer 3.x, getProxyBaseUrl() returns Optional<String> instead of String.
+        // Calling Optional.toString() produces "Optional[url]", so we must unwrap it.
+        GeoServer gs = GeoServerExtensions.bean(GeoServer.class);
+        if (gs != null && gs.getSettings() != null) {
+            return unwrapToString(gs.getSettings().getProxyBaseUrl());
+        }
+        return null;
+    }
+
+    private static boolean hasPlaceholder(String value) {
+        return value.contains("${");
+    }
+
+    private static HttpServletRequest currentRequest() {
+        return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes
+                ? attributes.getRequest()
+                : null;
+    }
+
+    /**
+     * The public URL of GeoServer for the given request, ending with "/". It is built the way GeoServer builds every
+     * other URL it hands out, so a Proxy Base URL made of request headers resolves here as it does for the OGC
+     * services. Without a Proxy Base URL it is the URL of the request itself.
+     */
+    private static String publicBaseUrl(HttpServletRequest request) {
+        String requestUrl = ResponseUtils.baseURL(request);
+        // The security filters run before HTTPHeadersCollector does, so the URL manglers do not have the headers of
+        // this request yet. Hand them over for the time of this call, then put back what was there before.
+        Map<String, String> previousHeaders = HTTPHeadersCollector.HEADERS.get();
+        try {
+            new HTTPHeadersCollector().collectHeaders(request);
+            String url = ResponseUtils.buildURL(requestUrl, "", null, URLType.SERVICE);
+            int query = url.indexOf('?');
+            if (query >= 0) {
+                url = url.substring(0, query);
+            }
+            if (isPublicUrl(url)) {
+                return ensureTrailingSlash(url);
+            }
+            // A template that could not be filled in (headers missing, or their use switched off), or that a header
+            // turned into something else than a URL, is of no use to a browser: fall back to the URL of the request.
+            LOGGER.fine("The Proxy Base URL gives no usable URL for this request, using the URL of the request");
+            return ensureTrailingSlash(requestUrl);
+        } finally {
+            if (previousHeaders != null) {
+                HTTPHeadersCollector.HEADERS.set(previousHeaders);
+            } else {
+                HTTPHeadersCollector.HEADERS.remove();
+            }
+        }
+    }
+
+    /**
+     * Tells whether a URL built for a request can be given to the browser and to the identity provider. A Proxy Base
+     * URL made of request headers copies in whatever the headers hold, and the result goes into a {@code Location}
+     * header, into the {@code redirect_uri} of the authorization request and into the URI templates of Spring. So it
+     * has to be an {@code http} or {@code https} URL with a host, an optional port and an optional path, and nothing
+     * else: no user information, no query, no fragment, no placeholder left, no character a URL cannot hold.
+     *
+     * <p>Package-visible for unit testing.
+     */
+    static boolean isPublicUrl(String url) {
+        return url != null && PUBLIC_URL.matcher(url).matches();
     }
 
     /** Appends "/" if not already present. */
@@ -390,6 +477,30 @@ public class GeoServerOAuth2LoginFilterConfig extends PreAuthenticatedUserNameFi
     /** @param userAuthorizationUri the userAuthorizationUri to set */
     public void setOidcAuthorizationUri(String userAuthorizationUri) {
         this.oidcAuthorizationUri = userAuthorizationUri;
+    }
+
+    /**
+     * @param registrationId the id of a client registration, scoped by filter name or not
+     * @return the redirect URI of that registration, as it resolves now, or {@code null} for an id of no known provider
+     */
+    public String getRedirectUri(String registrationId) {
+        String redirectUri = null;
+        if (OAuth2ClientRegistrationId.isRegIdOfType(registrationId, REG_ID_GOOGLE)) {
+            redirectUri = getGoogleRedirectUri();
+        } else if (OAuth2ClientRegistrationId.isRegIdOfType(registrationId, REG_ID_GIT_HUB)) {
+            redirectUri = getGitHubRedirectUri();
+        } else if (OAuth2ClientRegistrationId.isRegIdOfType(registrationId, REG_ID_MICROSOFT)) {
+            redirectUri = getMsRedirectUri();
+        } else if (OAuth2ClientRegistrationId.isRegIdOfType(registrationId, REG_ID_OIDC)) {
+            redirectUri = getOidcRedirectUri();
+        }
+        String filterName = OAuth2ClientRegistrationId.filterNameOf(registrationId);
+        if (redirectUri == null || filterName == null || filterName.equals(getName())) {
+            return redirectUri;
+        }
+        // The login filters of a chain share their client registrations, so the request for a registration of
+        // another filter can come through this one: same public URL, but with the id of that registration.
+        return baseRedirectUriNormalized() + OIDC_INCOMING_CODE_ENDPOINT + registrationId;
     }
 
     /** @return the redirectUri, dynamically computed unless explicitly set via {@link #setOidcRedirectUri} */
@@ -744,7 +855,8 @@ public class GeoServerOAuth2LoginFilterConfig extends PreAuthenticatedUserNameFi
      * the explicitly set value is returned instead, honoring the override.
      *
      * <p>Falls back to the stored field value when dynamic resolution is not possible (e.g. during deserialization
-     * before GeoServer is fully initialized).
+     * before GeoServer is fully initialized). A stored value that holds a placeholder is a Proxy Base URL template
+     * saved by an earlier version, and is not used.
      *
      * @return the base redirect URI
      */
@@ -753,7 +865,10 @@ public class GeoServerOAuth2LoginFilterConfig extends PreAuthenticatedUserNameFi
             return baseRedirectUri;
         }
         String resolved = resolveBaseRedirectUri();
-        return resolved != null ? resolved : baseRedirectUri;
+        if (resolved != null) {
+            return resolved;
+        }
+        return baseRedirectUri != null && hasPlaceholder(baseRedirectUri) ? null : baseRedirectUri;
     }
 
     /** @param pBaseRedirectUri the baseRedirectUri to set */

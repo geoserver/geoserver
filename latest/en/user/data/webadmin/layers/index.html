@@ -30907,6 +30907,11 @@
 </ul>
 <p><img alt="" src="../img/data_layers_BB.png" /></p>
 <p><em>Bounding Boxes of a layer</em></p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Layers with the generic CRS <strong>EPSG:404000</strong> (a wildcard "CRS not found" placeholder) have no defined spatial extent. This CRS is used for floor plans, engineering grids, and other non-geographic data, as well as for data with an unidentified coordinate system. When <strong>Compute from SRS bounds</strong> is used for such layers, a warning is displayed because no meaningful bounds can be derived from the CRS definition. Use <strong>Compute from data</strong> instead to calculate bounds from the actual data extent.</p>
+<p><img alt="" src="../img/data_layers_404.png" /></p>
+</div>
 <h3 id="coverage-parameters-raster">Coverage Parameters (Raster)<a class="headerlink" href="#coverage-parameters-raster" title="Permanent link">&para;</a></h3>
 <p>Optional coverage parameters are possible for certain types of raster data. For example, WorldImage formats request a valid range of grid coordinates in two dimensions known as a <strong>ReadGridGeometry2D.</strong> For ImageMosaic, you can use <strong>InputImageThresholdValue</strong>, <strong>InputTransparentColor</strong>, and <strong>OutputTransparentColor</strong> to control the rendering of the mosaic in terms of thresholding and transparency.</p>
 <h3 id="curves-support-vector">Curves support (Vector)<a class="headerlink" href="#curves-support-vector" title="Permanent link">&para;</a></h3>

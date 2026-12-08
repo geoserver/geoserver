@@ -42,6 +42,7 @@ import org.geoserver.gwc.layer.GeoServerTileLayerInfo;
 import org.geoserver.mapml.gwc.gridset.MapMLGridsets;
 import org.geoserver.mapml.tcrs.MapMLProjection;
 import org.geoserver.mapml.tcrs.TiledCRSConstants;
+import org.geoserver.mapml.tcrs.TiledCRSFactory;
 import org.geoserver.mapml.tcrs.TiledCRSParams;
 import org.geoserver.mapml.template.MapMLMapTemplate;
 import org.geoserver.mapml.xml.BodyContent;
@@ -648,7 +649,15 @@ public class MapMLFeatureUtil {
             if (requestCRS != null) {
                 responseCRS = requestCRS;
                 responseCRSCode = CRS.toSRS(requestCRS);
-                tcrs = TiledCRSConstants.lookupTCRSParams(responseCRSCode);
+                // MapML CRSs are named after their TCRS (e.g. MapML:WGS84), whereas toSRS
+                // may return an EPSG alias (EPSG:4326) that is not a TCRS key
+                if (TiledCRSFactory.AUTHORITY.equals(requestCRS.getName().getCodeSpace())) {
+                    tcrs = TiledCRSConstants.lookupTCRSParams(
+                            requestCRS.getName().getCode());
+                }
+                if (tcrs == null) {
+                    tcrs = TiledCRSConstants.lookupTCRSParams(responseCRSCode);
+                }
                 if (tcrs != null) {
                     projection.setContent(tcrs.getName());
                     crs = (responseCRS instanceof GeodeticCRS) ? "gcrs" : "pcrs";

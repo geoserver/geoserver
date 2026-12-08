@@ -85,7 +85,16 @@ public class TiledCRSFactory extends AuthorityFactoryAdapter implements CRSAutho
     public CoordinateReferenceSystem createCoordinateReferenceSystem(String code)
             throws FactoryException, NoSuchAuthorityCodeException {
         final CRSAuthorityFactory factory = getCRSAuthorityFactory(code);
-        CoordinateReferenceSystem crs = factory.createCoordinateReferenceSystem(toBackingFactoryCode(code));
+        TiledCRSParams definition = TiledCRSConstants.lookupTCRSParams(getIdentifier(code));
+        if (definition == null) {
+            throw new NoSuchAuthorityCodeException("No such CRS: " + code, AUTHORITY, code);
+        }
+        // MapML coordinates are always easting/longitude first, as are the TCRS bounds and origins.
+        // Force that order: going through the backing factory makes it depend on global axis order hints
+        // (e.g. MapML:WGS84 would become latitude first unless FORCE_AXIS_ORDER_HONORING includes "http").
+        CoordinateReferenceSystem definitionCRS = CRS.decode(definition.getCode(), true);
+        Integer epsgCode = CRS.lookupEpsgCode(definitionCRS, true);
+        CoordinateReferenceSystem crs = epsgCode != null ? CRS.decode("EPSG:" + epsgCode, true) : definitionCRS;
         final CoordinateReferenceSystem replaced = replace(crs, code);
         notifySuccess("createCoordinateReferenceSystem", code, factory, replaced);
 

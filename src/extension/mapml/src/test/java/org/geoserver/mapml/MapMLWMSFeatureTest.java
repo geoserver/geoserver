@@ -34,6 +34,7 @@ import org.geoserver.mapml.xml.Coordinates;
 import org.geoserver.mapml.xml.Feature;
 import org.geoserver.mapml.xml.LineString;
 import org.geoserver.mapml.xml.Mapml;
+import org.geoserver.mapml.xml.Meta;
 import org.geoserver.mapml.xml.MultiLineString;
 import org.geoserver.mapml.xml.MultiPolygon;
 import org.geoserver.mapml.xml.Point;
@@ -137,6 +138,35 @@ public class MapMLWMSFeatureTest extends MapMLTestSupport {
         assertEquals(
                 "Polygons layer coordinates should match original feature's coordinates",
                 "0 -1 1 0 0 1 -1 0 0 -1",
+                polygon.getThreeOrMoreCoordinatePairs().get(0).getCoordinates().get(0));
+    }
+
+    @Test
+    public void testMapMLUseFeaturesWGS84() throws Exception {
+        Catalog cat = getCatalog();
+        LayerInfo li = cat.getLayerByName(MockData.BASIC_POLYGONS.getLocalPart());
+        li.getResource().getMetadata().put(MAPML_USE_FEATURES, true);
+        li.getResource().getMetadata().put(MAPML_USE_TILES, false);
+        cat.save(li);
+
+        Mapml mapmlFeatures = new MapMLWMSRequest()
+                .name(MockData.BASIC_POLYGONS.getLocalPart())
+                .bbox("-180,-90,180,90")
+                .srs("MapML:WGS84")
+                .feature(true)
+                .getAsMapML();
+
+        String projection = mapmlFeatures.getHead().getMetas().stream()
+                .filter(m -> "projection".equals(m.getName()))
+                .map(Meta::getContent)
+                .findFirst()
+                .orElse(null);
+        assertEquals("WGS84", projection);
+        Polygon polygon = (Polygon)
+                mapmlFeatures.getBody().getFeatures().get(0).getGeometry().getGeometryContent();
+        assertEquals(
+                "MapML:WGS84 coordinates should be longitude first, as in the source data",
+                "-1 0 0 1 1 0 0 -1 -1 0",
                 polygon.getThreeOrMoreCoordinatePairs().get(0).getCoordinates().get(0));
     }
 

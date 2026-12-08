@@ -1712,7 +1712,7 @@ public class MapMLDocumentBuilder {
         input.setUnits(UnitType.TILEMATRIX);
         input.setPosition(PositionType.TOP_LEFT);
         input.setRel(InputRelType.TILE);
-        input.setAxis(ProjType.WGS_84 == projType.unwrap() ? AxisType.LONGITUDE : AxisType.EASTING);
+        input.setAxis(AxisType.EASTING);
         input.setMin(Double.toString(bbbox.getMinX()));
         input.setMax(Double.toString(bbbox.getMaxX()));
         extentList.add(input);
@@ -1724,7 +1724,7 @@ public class MapMLDocumentBuilder {
         input.setUnits(UnitType.TILEMATRIX);
         input.setPosition(PositionType.BOTTOM_LEFT);
         input.setRel(InputRelType.TILE);
-        input.setAxis(ProjType.WGS_84 == projType.unwrap() ? AxisType.LATITUDE : AxisType.NORTHING);
+        input.setAxis(AxisType.NORTHING);
         input.setMin(Double.toString(bbbox.getMinY()));
         input.setMax(Double.toString(bbbox.getMaxY()));
         extentList.add(input);
@@ -1736,7 +1736,7 @@ public class MapMLDocumentBuilder {
         input.setUnits(UnitType.TILEMATRIX);
         input.setPosition(PositionType.TOP_RIGHT);
         input.setRel(InputRelType.TILE);
-        input.setAxis(ProjType.WGS_84 == projType.unwrap() ? AxisType.LONGITUDE : AxisType.EASTING);
+        input.setAxis(AxisType.EASTING);
         input.setMin(Double.toString(bbbox.getMinX()));
         input.setMax(Double.toString(bbbox.getMaxX()));
         extentList.add(input);
@@ -1748,7 +1748,7 @@ public class MapMLDocumentBuilder {
         input.setUnits(UnitType.TILEMATRIX);
         input.setPosition(PositionType.TOP_LEFT);
         input.setRel(InputRelType.TILE);
-        input.setAxis(ProjType.WGS_84 == projType.unwrap() ? AxisType.LATITUDE : AxisType.NORTHING);
+        input.setAxis(AxisType.NORTHING);
         input.setMin(Double.toString(bbbox.getMinY()));
         input.setMax(Double.toString(bbbox.getMaxY()));
         extentList.add(input);
@@ -1835,7 +1835,7 @@ public class MapMLDocumentBuilder {
         input.setUnits(ProjType.WGS_84 == projType.unwrap() ? UnitType.GCRS : UnitType.PCRS);
         input.setPosition(PositionType.TOP_LEFT);
         input.setRel(InputRelType.IMAGE);
-        input.setAxis(ProjType.WGS_84 == projType.unwrap() ? AxisType.LONGITUDE : AxisType.EASTING);
+        input.setAxis(AxisType.EASTING);
         input.setMin(Double.toString(bbbox.getMinX()));
         input.setMax(Double.toString(bbbox.getMaxX()));
         extentList.add(input);
@@ -1847,7 +1847,7 @@ public class MapMLDocumentBuilder {
         input.setUnits(ProjType.WGS_84 == projType.unwrap() ? UnitType.GCRS : UnitType.PCRS);
         input.setPosition(PositionType.BOTTOM_LEFT);
         input.setRel(InputRelType.IMAGE);
-        input.setAxis(ProjType.WGS_84 == projType.unwrap() ? AxisType.LATITUDE : AxisType.NORTHING);
+        input.setAxis(AxisType.NORTHING);
         input.setMin(Double.toString(bbbox.getMinY()));
         input.setMax(Double.toString(bbbox.getMaxY()));
         extentList.add(input);
@@ -1859,7 +1859,7 @@ public class MapMLDocumentBuilder {
         input.setUnits(ProjType.WGS_84 == projType.unwrap() ? UnitType.GCRS : UnitType.PCRS);
         input.setPosition(PositionType.TOP_RIGHT);
         input.setRel(InputRelType.IMAGE);
-        input.setAxis(ProjType.WGS_84 == projType.unwrap() ? AxisType.LONGITUDE : AxisType.EASTING);
+        input.setAxis(AxisType.EASTING);
         input.setMin(Double.toString(bbbox.getMinX()));
         input.setMax(Double.toString(bbbox.getMaxX()));
         extentList.add(input);
@@ -1871,7 +1871,7 @@ public class MapMLDocumentBuilder {
         input.setUnits(ProjType.WGS_84 == projType.unwrap() ? UnitType.GCRS : UnitType.PCRS);
         input.setPosition(PositionType.TOP_LEFT);
         input.setRel(InputRelType.IMAGE);
-        input.setAxis(ProjType.WGS_84 == projType.unwrap() ? AxisType.LATITUDE : AxisType.NORTHING);
+        input.setAxis(AxisType.NORTHING);
         input.setMin(Double.toString(bbbox.getMinY()));
         input.setMax(Double.toString(bbbox.getMaxY()));
         extentList.add(input);

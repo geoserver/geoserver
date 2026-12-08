@@ -48,6 +48,22 @@ public class TiledCRSFactoryTest {
         assertEquals("MapML:WGS84", ResourcePool.lookupIdentifier(crs, false));
     }
 
+    /** GeoServer does not set FORCE_AXIS_ORDER_HONORING by default, MapML:WGS84 must still be longitude first */
+    @Test
+    public void testWGS84LongitudeFirstWithoutAxisOrderHonoring() throws Exception {
+        Object honoring = Hints.getSystemDefault(Hints.FORCE_AXIS_ORDER_HONORING);
+        Hints.removeSystemDefault(Hints.FORCE_AXIS_ORDER_HONORING);
+        CRS.reset("all");
+        try {
+            CoordinateReferenceSystem crs = CRS.decode("MapML:WGS84");
+            assertEquals(CRS.AxisOrder.EAST_NORTH, CRS.getAxisOrder(crs));
+            assertFalse(CRS.isTransformationRequired(CRS.decode("CRS:84"), crs));
+        } finally {
+            Hints.putSystemDefault(Hints.FORCE_AXIS_ORDER_HONORING, honoring);
+            CRS.reset("all");
+        }
+    }
+
     @Test
     public void testOSM() throws Exception {
         CoordinateReferenceSystem crs = CRS.decode("MapML:OSMTILE");

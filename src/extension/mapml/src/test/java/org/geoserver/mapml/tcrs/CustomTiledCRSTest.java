@@ -4,6 +4,7 @@
  */
 package org.geoserver.mapml.tcrs;
 
+import static org.geowebcache.grid.GridSubsetFactory.createGridSubSet;
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
@@ -13,6 +14,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -23,6 +25,7 @@ import javax.xml.xpath.XPathExpressionException;
 import org.custommonkey.xmlunit.XMLUnit;
 import org.custommonkey.xmlunit.XpathEngine;
 import org.geoserver.catalog.Catalog;
+import org.geoserver.catalog.LayerInfo;
 import org.geoserver.catalog.MetadataMap;
 import org.geoserver.catalog.ResourceInfo;
 import org.geoserver.config.GeoServer;
@@ -30,6 +33,8 @@ import org.geoserver.config.GeoServerInfo;
 import org.geoserver.data.test.MockData;
 import org.geoserver.data.test.SystemTestData;
 import org.geoserver.gwc.GWC;
+import org.geoserver.gwc.config.GWCConfig;
+import org.geoserver.gwc.layer.GeoServerTileLayer;
 import org.geoserver.mapml.MapMLConstants;
 import org.geoserver.mapml.MapMLTestSupport;
 import org.geotools.api.referencing.crs.CoordinateReferenceSystem;
@@ -37,6 +42,7 @@ import org.geotools.referencing.CRS;
 import org.geotools.xml.XMLUtils;
 import org.geowebcache.grid.GridSet;
 import org.geowebcache.grid.GridSetBroker;
+import org.geowebcache.mime.ImageMime;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Element;
 import org.junit.Before;
@@ -331,6 +337,42 @@ public class CustomTiledCRSTest extends MapMLTestSupport {
         print(doc);
         String url = xpath.evaluate("//html:map-link[@rel='" + "image" + "']/@tref", doc);
         assertTrue(url.contains("bbox={ymin},{xmin},{ymax},{xmax}"));
+    }
+
+    @Test
+    public void testTiledCRSOutputUsesCachedTiles() throws Exception {
+        GWC gwc = GWC.get();
+        LayerInfo layerInfo = getCatalog().getLayerByName(MockData.ROAD_SEGMENTS.getLocalPart());
+        GeoServerTileLayer previous = gwc.hasTileLayer(layerInfo) ? gwc.getTileLayer(layerInfo) : null;
+        GeoServerTileLayer tileLayer =
+                new GeoServerTileLayer(layerInfo, GWCConfig.getOldDefaults(), gwc.getGridSetBroker());
+        tileLayer.addGridSubset(createGridSubSet(gwc.getGridSetBroker().get("UTM31WGS84Quad")));
+        tileLayer.getInfo().getMimeFormats().add(ImageMime.png.getMimeType());
+        gwc.save(tileLayer);
+        try {
+            String path = "wms?LAYERS=cite:RoadSegments"
+                    + "&STYLES=&FORMAT="
+                    + MapMLConstants.MAPML_MIME_TYPE
+                    + "&SERVICE=WMS&VERSION=1.3.0"
+                    + "&REQUEST=GetMap"
+                    + "&SRS=MapML:UTM31WGS84Quad"
+                    + "&BBOX=166021.44308054057, 0.0, 277438.26352113695, 110597.97252381293"
+                    + "&WIDTH=150"
+                    + "&HEIGHT=150"
+                    + "&format_options="
+                    + MapMLConstants.MAPML_USE_TILES_REP
+                    + ":true";
+            Document doc = getMapML(path);
+            String url = xpath.evaluate("//html:map-link[@rel='tile']/@tref", doc);
+            assertThat(url, containsString("request=GetTile"));
+            assertThat(url, containsString("tilematrixset=UTM31WGS84Quad"));
+        } finally {
+            if (previous != null) {
+                gwc.save(previous);
+            } else {
+                gwc.removeTileLayers(List.of(tileLayer.getName()));
+            }
+        }
     }
 
     @Test

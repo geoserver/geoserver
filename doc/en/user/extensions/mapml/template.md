@@ -32,7 +32,7 @@ This would result in a head section that would resemble:
 <head>
   <title>USA Population</title>
   <meta charset='utf-8'>
-  <script type="module"  src="http://localhost:8080/geoserver/mapml/viewer/widget/mapml-viewer.js"></script>
+  <script type="module"  src="http://localhost:8080/geoserver/mapml/viewer/widget/mapml.js"></script>
   <style>
       html, body { height: 100%; }
       * { margin: 0; padding: 0; }

@@ -737,9 +737,13 @@ nav:
         - en/user/extensions/wps-download/rawDownload.md
         - en/user/extensions/wps-download/mapAnimationDownload.md
       - WPS JDBC: en/user/extensions/wps-jdbc/index.md
-      - Mapml:
+      - MapML:
         - en/user/extensions/mapml/index.md
+        - en/user/extensions/mapml/introduction.md
         - en/user/extensions/mapml/installation.md
+        - en/user/extensions/mapml/configuration.md
+        - en/user/extensions/mapml/client-api.md
+        - en/user/extensions/mapml/styling.md
         - en/user/extensions/mapml/template.md
       - Catalog Services for the Web (CSW) - ISO Metadata Profile:
         - en/user/extensions/csw-iso/index.md

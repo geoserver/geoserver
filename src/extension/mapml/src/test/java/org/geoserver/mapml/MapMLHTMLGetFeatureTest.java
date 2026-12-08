@@ -5,8 +5,11 @@
 package org.geoserver.mapml;
 
 import static org.hamcrest.CoreMatchers.containsString;
+import static org.hamcrest.CoreMatchers.endsWith;
 import static org.hamcrest.CoreMatchers.startsWith;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -18,6 +21,7 @@ import org.geoserver.wfs.WFSTestSupport;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
+import org.jsoup.parser.Parser;
 import org.junit.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -108,5 +112,41 @@ public class MapMLHTMLGetFeatureTest extends WFSTestSupport {
                 + "&BBOX=-13885038,2870337,-7455049,6338174";
         org.w3c.dom.Document dom = getAsDOM(path);
         checkOws10Exception(dom, "InvalidParameterValue", "srsName");
+    }
+
+    @Test
+    public void testHTMLViewerAndInlineContent() throws Exception {
+        Catalog cat = getCatalog();
+        LayerInfo li = cat.getLayerByName(MockData.LAKES.getLocalPart());
+        li.getResource().getMetadata().put(MapMLConstants.MAPML_VIEWER, "maplibre");
+        li.getResource().getMetadata().put(MapMLConstants.MAPML_CONTENT, "inline");
+        cat.save(li.getResource());
+        try {
+            String path = "wfs?typeName=" + li.getName() + "&outputFormat=" + MapMLConstants.MAPML_HTML_MIME_TYPE
+                    + "&SERVICE=WFS&VERSION=1.1.0&REQUEST=GetFeature&SRSNAME=epsg:3857"
+                    + "&format_options=mapmlviewer:openlayers";
+            Document doc = Jsoup.parse(getAsString(path));
+            assertThat(
+                    doc.head().select("script").first().attr("src"),
+                    endsWith("/mapml/viewer/widget/mapml-openlayers/mapml.js"));
+            Element layer = doc.selectFirst("mapml-viewer > map-layer");
+            assertFalse(layer.hasAttr("src"));
+            assertEquals(li.getTitle(), layer.attr("label"));
+
+            Document remote = Jsoup.parse(getAsString(path + ";mapmlcontent:remote"));
+            String src = remote.selectFirst("map-layer").attr("src");
+            Document mapml = Jsoup.parse(getAsString(src.substring(src.indexOf("wfs?"))), "", Parser.xmlParser());
+            assertFalse(layer.select("> map-feature").isEmpty());
+            assertEquals(
+                    mapml.select("map-feature map-coordinates").eachText(),
+                    layer.select("> map-feature > map-geometry map-coordinates").eachText());
+            assertEquals(
+                    mapml.select("map-link[rel=alternate]").eachAttr("projection"),
+                    layer.select("> map-link[rel=alternate]").eachAttr("projection"));
+        } finally {
+            li.getResource().getMetadata().remove(MapMLConstants.MAPML_VIEWER);
+            li.getResource().getMetadata().remove(MapMLConstants.MAPML_CONTENT);
+            cat.save(li.getResource());
+        }
     }
 }

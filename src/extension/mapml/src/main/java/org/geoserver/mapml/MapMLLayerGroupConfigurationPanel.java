@@ -14,12 +14,15 @@ import java.io.Serial;
 import java.util.logging.Logger;
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.ajax.form.OnChangeAjaxBehavior;
+import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.form.CheckBox;
 import org.apache.wicket.markup.html.form.DropDownChoice;
 import org.apache.wicket.markup.html.form.TextField;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.PropertyModel;
 import org.geoserver.catalog.LayerGroupInfo;
+import org.geoserver.mapml.web.MapMLChoices;
+import org.geoserver.web.GeoServerApplication;
 import org.geoserver.web.publish.PublishedConfigurationPanel;
 import org.geoserver.web.util.MapModel;
 import org.geotools.util.logging.Logging;
@@ -62,6 +65,15 @@ public class MapMLLayerGroupConfigurationPanel extends PublishedConfigurationPan
     public MapMLLayerGroupConfigurationPanel(final String panelId, final IModel<LayerGroupInfo> model) {
         super(panelId, model);
 
+        // a layer group's HTML document options start as the global ones, and are stored with it when it's saved
+        MapMLHTMLOptions.seedFromGlobal(
+                model.getObject().getMetadata(),
+                MapMLHTMLOptions.getGlobalMetadata(GeoServerApplication.get().getGeoServer()));
+        MapMLChoices.addViewerChoice(
+                this, new MapModel<>(new PropertyModel<>(model, METADATA), MapMLConstants.MAPML_VIEWER));
+        MapMLChoices.addContentChoice(
+                this, new MapModel<>(new PropertyModel<>(model, METADATA), MapMLConstants.MAPML_CONTENT));
+
         MapModel<String> licenseTitleModel =
                 new MapModel<>(new PropertyModel<>(model, METADATA), MapMLConstants.LICENSE_TITLE);
         TextField<String> licenseTitle = new TextField<>("licenseTitle", licenseTitleModel);
@@ -75,10 +87,13 @@ public class MapMLLayerGroupConfigurationPanel extends PublishedConfigurationPan
         // add the checkbox to select tiled or not
         MapModel<Boolean> useTilesModel = new MapModel<>(new PropertyModel<>(model, METADATA), MAPML_USE_TILES);
         CheckBox useTiles = new CheckBox("useTiles", useTilesModel);
+        Label useTilesOption =
+                MapMLChoices.formatOption(MapMLConstants.USE_TILES, MapMLConstants.MAPML_USE_TILES_REP, useTilesModel);
+        add(useTilesOption);
         useTiles.add(new OnChangeAjaxBehavior() {
             @Override
             protected void onUpdate(AjaxRequestTarget ajaxRequestTarget) {
-                ajaxRequestTarget.add(mime);
+                ajaxRequestTarget.add(mime, useTilesOption);
                 boolean useTilesChecked = useTiles.getConvertedInput();
                 mime.setChoices(getAvailableMimeTypes(model.getObject(), useTilesChecked));
             }
@@ -89,10 +104,13 @@ public class MapMLLayerGroupConfigurationPanel extends PublishedConfigurationPan
         MapModel<Boolean> useFeaturesModel =
                 new MapModel<>(new PropertyModel<>(model, METADATA), MapMLConstants.MAPML_USE_FEATURES);
         CheckBox useFeatures = new CheckBox(MapMLConstants.USE_FEATURES, useFeaturesModel);
+        Label useFeaturesOption = MapMLChoices.formatOption(
+                MapMLConstants.USE_FEATURES, MapMLConstants.MAPML_CREATE_FEATURE_LINKS, useFeaturesModel);
+        add(useFeaturesOption);
         useFeatures.add(new OnChangeAjaxBehavior() {
             @Override
             protected void onUpdate(AjaxRequestTarget target) {
-                target.add(mime);
+                target.add(mime, useFeaturesOption);
                 // if we are using features, we don't use a default mime type
                 mime.setEnabled(!useFeatures.getConvertedInput());
             }
@@ -103,7 +121,10 @@ public class MapMLLayerGroupConfigurationPanel extends PublishedConfigurationPan
         MapModel<Boolean> useMultiExtentsModel =
                 new MapModel<>(new PropertyModel<>(model, METADATA), MAPML_USE_MULTIEXTENTS);
         CheckBox useMultiExtents = new CheckBox("useMultiExtents", useMultiExtentsModel);
-        add(useMultiExtents);
+        Label useMultiExtentsOption = MapMLChoices.formatOption(
+                MapMLConstants.USE_MULTIEXTENTS, MapMLConstants.MAPML_MULTILAYER_AS_MULTIEXTENT, useMultiExtentsModel);
+        MapMLChoices.updateOnChange(useMultiExtents, useMultiExtentsOption);
+        add(useMultiExtents, useMultiExtentsOption);
 
         MapModel<String> mimeModel = new MapModel<>(new PropertyModel<>(model, METADATA), MapMLConstants.MAPML_MIME);
         boolean useTilesFromModel =

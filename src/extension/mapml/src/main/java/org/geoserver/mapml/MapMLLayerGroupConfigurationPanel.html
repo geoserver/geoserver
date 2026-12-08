@@ -16,6 +16,32 @@
           <fieldset>
             <legend>
               <span>
+                <wicket:message key="MapMLHTMLOptions.viewerSection">MapML Viewer</wicket:message>
+              </span>
+            </legend>
+            <div class="gs-form">
+              <span class="choiceList" wicket:id="viewer">
+                <input type="radio"/>Leaflet</span>
+              <code class="mapml-format-option" wicket:id="viewerOption">mapmlviewer:leaflet</code>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>
+              <span>
+                <wicket:message key="MapMLHTMLOptions.contentSection">Content</wicket:message>
+              </span>
+            </legend>
+            <div class="gs-form">
+              <span class="choiceList" wicket:id="content">
+                <input type="radio"/>Remote</span>
+              <code class="mapml-format-option" wicket:id="contentOption">mapmlcontent:remote</code>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>
+              <span>
                 <wicket:message key="mapmlLicenseSection">License Info</wicket:message>
               </span>
             </legend>
@@ -48,6 +74,7 @@
                   <wicket:message key="mapmlUseTiles">Use Tiles</wicket:message>
                 </label>
               </div>
+              <code class="mapml-format-option" wicket:id="useTilesOption">mapmlusetiles:false</code>
             </div>
           </fieldset>
         
@@ -64,6 +91,7 @@
                   <wicket:message key="mapmlUseFeatures">Use Features</wicket:message>
                 </label>
               </div>
+              <code class="mapml-format-option" wicket:id="useFeaturesOption">mapmlusefeatures:false</code>
             </div>
           </fieldset>
         
@@ -80,6 +108,7 @@
                   <wicket:message key="mapmlUseMultiExtents">Expose sub-layers in layer control</wicket:message>
                 </label>
               </div>
+              <code class="mapml-format-option" wicket:id="useMultiExtentsOption">mapmlusemultiextents:false</code>
             </div>
           </fieldset>
         

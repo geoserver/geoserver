@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.ajax.form.OnChangeAjaxBehavior;
 import org.apache.wicket.markup.html.WebMarkupContainer;
+import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.form.CheckBox;
 import org.apache.wicket.markup.html.form.DropDownChoice;
 import org.apache.wicket.markup.html.form.ListMultipleChoice;
@@ -42,6 +43,7 @@ import org.geoserver.catalog.ResourcePool;
 import org.geoserver.gwc.GWC;
 import org.geoserver.gwc.layer.GeoServerTileLayer;
 import org.geoserver.gwc.layer.GeoServerTileLayerInfo;
+import org.geoserver.mapml.web.MapMLChoices;
 import org.geoserver.web.GeoServerApplication;
 import org.geoserver.web.publish.PublishedConfigurationPanel;
 import org.geoserver.web.util.MapModel;
@@ -97,6 +99,19 @@ public class MapMLLayerConfigurationPanel extends PublishedConfigurationPanel<La
     public MapMLLayerConfigurationPanel(final String panelId, final IModel<LayerInfo> model) {
         super(panelId, model);
 
+        // a layer's HTML document options start as the global ones, and are stored with it when it's saved
+        MapMLHTMLOptions.seedFromGlobal(
+                model.getObject().getResource().getMetadata(),
+                MapMLHTMLOptions.getGlobalMetadata(GeoServerApplication.get().getGeoServer()));
+        MapMLChoices.addViewerChoice(
+                this,
+                new MapModel<>(
+                        new PropertyModel<>(model, MapMLConstants.RESOURCE_METADATA), MapMLConstants.MAPML_VIEWER));
+        MapMLChoices.addContentChoice(
+                this,
+                new MapModel<>(
+                        new PropertyModel<>(model, MapMLConstants.RESOURCE_METADATA), MapMLConstants.MAPML_CONTENT));
+
         MapModel<String> licenseTitleModel = new MapModel<>(
                 new PropertyModel<>(model, MapMLConstants.RESOURCE_METADATA), MapMLConstants.LICENSE_TITLE);
         TextField<String> licenseTitle = new TextField<>(MapMLConstants.LICENSE_TITLE2, licenseTitleModel);
@@ -111,10 +126,13 @@ public class MapMLLayerConfigurationPanel extends PublishedConfigurationPanel<La
         MapModel<Boolean> useTilesModel = new MapModel<>(
                 new PropertyModel<>(model, MapMLConstants.RESOURCE_METADATA), MapMLConstants.MAPML_USE_TILES);
         CheckBox useTiles = new CheckBox(MapMLConstants.USE_TILES, useTilesModel);
+        Label useTilesOption =
+                MapMLChoices.formatOption(MapMLConstants.USE_TILES, MapMLConstants.MAPML_USE_TILES_REP, useTilesModel);
+        add(useTilesOption);
         useTiles.add(new OnChangeAjaxBehavior() {
             @Override
             protected void onUpdate(AjaxRequestTarget ajaxRequestTarget) {
-                ajaxRequestTarget.add(mime);
+                ajaxRequestTarget.add(mime, useTilesOption);
                 boolean useTilesChecked = useTiles.getConvertedInput();
                 mime.setChoices(getAvailableMimeTypes(model.getObject(), useTilesChecked));
             }
@@ -129,10 +147,13 @@ public class MapMLLayerConfigurationPanel extends PublishedConfigurationPanel<La
         MapModel<Boolean> useFeaturesModel = new MapModel<>(
                 new PropertyModel<>(model, MapMLConstants.RESOURCE_METADATA), MapMLConstants.MAPML_USE_FEATURES);
         CheckBox useFeatures = new CheckBox(MapMLConstants.USE_FEATURES, useFeaturesModel);
+        Label useFeaturesOption = MapMLChoices.formatOption(
+                MapMLConstants.USE_FEATURES, MapMLConstants.MAPML_CREATE_FEATURE_LINKS, useFeaturesModel);
+        add(useFeaturesOption);
         useFeatures.add(new OnChangeAjaxBehavior() {
             @Override
             protected void onUpdate(AjaxRequestTarget target) {
-                target.add(mime);
+                target.add(mime, useFeaturesOption);
                 // if we are using features, we don't use a default mime type
                 mime.setEnabled(!useFeatures.getConvertedInput());
             }
@@ -143,7 +164,10 @@ public class MapMLLayerConfigurationPanel extends PublishedConfigurationPanel<La
         MapModel<Boolean> useMultiExtentsModel = new MapModel<>(
                 new PropertyModel<>(model, MapMLConstants.RESOURCE_METADATA), MapMLConstants.MAPML_USE_MULTIEXTENTS);
         CheckBox useMultiExtents = new CheckBox(MapMLConstants.USE_MULTIEXTENTS, useMultiExtentsModel);
-        add(useMultiExtents);
+        Label useMultiExtentsOption = MapMLChoices.formatOption(
+                MapMLConstants.USE_MULTIEXTENTS, MapMLConstants.MAPML_MULTILAYER_AS_MULTIEXTENT, useMultiExtentsModel);
+        MapMLChoices.updateOnChange(useMultiExtents, useMultiExtentsOption);
+        add(useMultiExtents, useMultiExtentsOption);
 
         MapModel<String> dimensionModel = new MapModel<>(
                 new PropertyModel<>(model, MapMLConstants.RESOURCE_METADATA), MapMLConstants.MAPML_DIMENSION);

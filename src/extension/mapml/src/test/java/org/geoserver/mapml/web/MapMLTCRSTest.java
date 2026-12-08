@@ -4,6 +4,7 @@
  */
 package org.geoserver.mapml.web;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -13,9 +14,11 @@ import java.util.Set;
 import org.apache.wicket.extensions.markup.html.form.palette.Palette;
 import org.apache.wicket.util.tester.FormTester;
 import org.geoserver.catalog.Catalog;
+import org.geoserver.catalog.MetadataMap;
 import org.geoserver.config.GeoServer;
 import org.geoserver.config.GeoServerInfo;
 import org.geoserver.data.test.SystemTestData;
+import org.geoserver.mapml.MapMLConstants;
 import org.geoserver.mapml.tcrs.CustomTiledCRSTest;
 import org.geoserver.web.GeoServerWicketTestSupport;
 import org.geotools.api.referencing.FactoryException;
@@ -64,5 +67,30 @@ public class MapMLTCRSTest extends GeoServerWicketTestSupport {
         assertNotNull(crs);
         Set<String> codes = CRS.getSupportedCodes("MapML");
         assertTrue(codes.contains("UTM31WGS84Quad"));
+    }
+
+    @Test
+    public void testSaveHTMLDefaults() {
+        tester.startPage(new MapMLTCRSSettingsPage());
+        tester.assertModelValue("form:mapMLDefaults:viewer", "leaflet");
+        tester.assertModelValue("form:mapMLDefaults:content", "remote");
+        tester.assertLabel("form:mapMLDefaults:viewerOption", "mapmlviewer:leaflet");
+        tester.assertLabel("form:mapMLDefaults:useTilesOption", "mapmlusetiles:false");
+        FormTester ft = tester.newFormTester("form");
+        ft.select("mapMLDefaults:viewer", 2);
+        ft.select("mapMLDefaults:content", 1);
+        ft.setValue("mapMLDefaults:useTiles", true);
+        ft.submit("submit");
+        MetadataMap global = getGeoServer().getGlobal().getSettings().getMetadata();
+        assertEquals("maplibre", global.get(MapMLConstants.MAPML_VIEWER));
+        assertEquals("inline", global.get(MapMLConstants.MAPML_CONTENT));
+        assertEquals(Boolean.TRUE, global.get(MapMLConstants.MAPML_USE_TILES));
+        assertEquals(Boolean.FALSE, global.get(MapMLConstants.MAPML_USE_FEATURES));
+
+        GeoServerInfo info = getGeoServer().getGlobal();
+        info.getSettings().getMetadata().remove(MapMLConstants.MAPML_VIEWER);
+        info.getSettings().getMetadata().remove(MapMLConstants.MAPML_CONTENT);
+        info.getSettings().getMetadata().remove(MapMLConstants.MAPML_USE_TILES);
+        getGeoServer().save(info);
     }
 }

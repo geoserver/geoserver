@@ -10,15 +10,24 @@ import jakarta.xml.bind.Marshaller;
 import jakarta.xml.bind.Unmarshaller;
 import java.io.OutputStream;
 import java.io.Reader;
+import java.io.StringWriter;
+import java.util.ArrayDeque;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.Map;
+import java.util.Set;
 import javax.xml.namespace.NamespaceContext;
 import javax.xml.stream.XMLOutputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamWriter;
+import org.geoserver.mapml.xml.HeadContent;
 import org.geoserver.mapml.xml.Mapml;
 import org.geoserver.platform.ServiceException;
 
 /** Encodes a MapML object onto an output stream */
 public class MapMLEncoder {
+    static final String LAYER_ELEMENT = "map-layer";
+
     private final JAXBContext context;
 
     /**
@@ -74,6 +83,38 @@ public class MapMLEncoder {
     }
 
     /**
+     * Encode a MapML document as an HTML {@code <map-layer>} element containing the document's content, e.g. to inline
+     * it in an HTML page. Its map-head and map-body content become the layer's children; its map-base, and its charset
+     * and http-equiv map-metas, which don't apply to a map-layer, are removed from the document. As in
+     * {@link #encode(Mapml, OutputStream, boolean)}, every element has an end tag, as the HTML parser requires of
+     * custom elements.
+     *
+     * @param mapml MapML object
+     * @param attributes the map-layer's attributes, in order
+     * @param prettyPrint true to enable pretty-printing with 2-space indents, false for dense markup
+     * @return the map-layer element markup
+     */
+    public String encodeAsLayer(Mapml mapml, Map<String, String> attributes, boolean prettyPrint) {
+        HeadContent head = mapml.getHead();
+        if (head != null) {
+            head.setBase(null);
+            head.getMetas().removeIf(m -> m.getCharset() != null || m.getHttpEquiv() != null);
+        }
+        try {
+            StringWriter output = new StringWriter();
+            XMLOutputFactory factory = XMLOutputFactory.newInstance();
+            Wrapper wrapper = new Wrapper(factory.createXMLStreamWriter(output));
+            wrapper.setIndenting(prettyPrint);
+            wrapper.setLayer(LAYER_ELEMENT, attributes);
+            createMarshaller().marshal(mapml, wrapper);
+            wrapper.flush();
+            return output.toString();
+        } catch (JAXBException | XMLStreamException e) {
+            throw new ServiceException(e);
+        }
+    }
+
+    /**
      * Use Unmarshaller to decode MapML object from a Reader
      *
      * @param reader Reader
@@ -102,6 +143,17 @@ public class MapMLEncoder {
         private boolean needsIndent = false;
         private boolean lastWasStartElement = false;
 
+        /** In layer mode, the name the root element is written with, else null */
+        private String layerName;
+
+        private Map<String, String> layerAttributes = Collections.emptyMap();
+        /** In layer mode, for each open element, whether its tags are written */
+        private final Deque<Boolean> written = new ArrayDeque<>();
+        /** Whether the attributes and namespaces being written are the (replaced) root's */
+        private boolean skipAttributes = false;
+
+        private static final Set<String> UNWRAPPED = Set.of("map-head", "map-body");
+
         /**
          * Constructor
          *
@@ -109,6 +161,41 @@ public class MapMLEncoder {
          */
         Wrapper(XMLStreamWriter writer) {
             this.writer = writer;
+        }
+
+        /**
+         * Switch to layer mode: write the root element as {@code name}, with {@code attributes} instead of its own, and
+         * the map-head and map-body content as its children.
+         */
+        void setLayer(String name, Map<String, String> attributes) {
+            this.layerName = name;
+            this.layerAttributes = attributes;
+        }
+
+        /**
+         * In layer mode, start an element: the root is written as the layer, and map-head and map-body aren't written.
+         *
+         * @return true if the element was handled here, false if it's to be written as usual
+         */
+        private boolean startLayerElement(String localName) throws XMLStreamException {
+            if (layerName == null) return false;
+            skipAttributes = false;
+            if (written.isEmpty()) {
+                written.push(true);
+                writeIndent();
+                writer.writeStartElement(layerName);
+                for (Map.Entry<String, String> attribute : layerAttributes.entrySet()) {
+                    writer.writeAttribute(attribute.getKey(), attribute.getValue());
+                }
+                skipAttributes = true;
+                depth++;
+                needsIndent = true;
+                lastWasStartElement = true;
+                return true;
+            }
+            boolean unwrapped = written.size() == 1 && UNWRAPPED.contains(localName);
+            written.push(!unwrapped);
+            return unwrapped;
         }
 
         /** Writes indentation if pretty-printing is enabled */
@@ -124,6 +211,7 @@ public class MapMLEncoder {
 
         @Override
         public void writeStartElement(String localName) throws XMLStreamException {
+            if (startLayerElement(localName)) return;
             writeIndent();
             writer.writeStartElement(localName);
             depth++;
@@ -133,6 +221,7 @@ public class MapMLEncoder {
 
         @Override
         public void writeStartElement(String namespaceURI, String localName) throws XMLStreamException {
+            if (startLayerElement(localName)) return;
             writeIndent();
             writer.writeStartElement(namespaceURI, localName);
             depth++;
@@ -142,6 +231,7 @@ public class MapMLEncoder {
 
         @Override
         public void writeStartElement(String prefix, String localName, String namespaceURI) throws XMLStreamException {
+            if (startLayerElement(localName)) return;
             writeIndent();
             writer.writeStartElement(NS_PREFIX, localName, namespaceURI);
             depth++;
@@ -152,6 +242,7 @@ public class MapMLEncoder {
         @Override
         public void writeEmptyElement(String namespaceURI, String localName) throws XMLStreamException {
             // Force HTML-compatible empty elements with explicit end tags
+            skipAttributes = false;
             writeIndent();
             writer.writeStartElement(namespaceURI, localName);
             writer.writeEndElement();
@@ -161,6 +252,7 @@ public class MapMLEncoder {
         @Override
         public void writeEmptyElement(String prefix, String localName, String namespaceURI) throws XMLStreamException {
             // Force HTML-compatible empty elements with explicit end tags
+            skipAttributes = false;
             writeIndent();
             writer.writeStartElement(NS_PREFIX, localName, namespaceURI);
             writer.writeEndElement();
@@ -170,6 +262,7 @@ public class MapMLEncoder {
         @Override
         public void writeEmptyElement(String localName) throws XMLStreamException {
             // Force HTML-compatible empty elements with explicit end tags
+            skipAttributes = false;
             writeIndent();
             writer.writeStartElement(localName);
             writer.writeEndElement();
@@ -178,6 +271,7 @@ public class MapMLEncoder {
 
         @Override
         public void writeEndElement() throws XMLStreamException {
+            if (layerName != null && !written.pop()) return;
             depth--;
             // For empty elements (start immediately followed by end), keep on same line
             if (needsIndent && !lastWasStartElement) {
@@ -214,27 +308,32 @@ public class MapMLEncoder {
 
         @Override
         public void writeAttribute(String localName, String value) throws XMLStreamException {
+            if (skipAttributes) return;
             writer.writeAttribute(localName, value);
         }
 
         @Override
         public void writeAttribute(String prefix, String namespaceURI, String localName, String value)
                 throws XMLStreamException {
+            if (skipAttributes) return;
             writer.writeAttribute(prefix, namespaceURI, localName, value);
         }
 
         @Override
         public void writeAttribute(String namespaceURI, String localName, String value) throws XMLStreamException {
+            if (skipAttributes) return;
             writer.writeAttribute(namespaceURI, localName, value);
         }
 
         @Override
         public void writeNamespace(String prefix, String namespaceURI) throws XMLStreamException {
+            if (skipAttributes) return;
             writer.writeNamespace(NS_PREFIX, namespaceURI);
         }
 
         @Override
         public void writeDefaultNamespace(String namespaceURI) throws XMLStreamException {
+            if (skipAttributes) return;
             writer.writeDefaultNamespace(namespaceURI);
         }
 
@@ -288,6 +387,7 @@ public class MapMLEncoder {
         @Override
         public void writeCharacters(String text) throws XMLStreamException {
             // Don't indent before text content as it would alter the actual content
+            skipAttributes = false;
             needsIndent = false;
             lastWasStartElement = false;
             writer.writeCharacters(text);
@@ -296,6 +396,7 @@ public class MapMLEncoder {
         @Override
         public void writeCharacters(char[] text, int start, int len) throws XMLStreamException {
             // Don't indent before text content as it would alter the actual content
+            skipAttributes = false;
             needsIndent = false;
             lastWasStartElement = false;
             writer.writeCharacters(text, start, len);

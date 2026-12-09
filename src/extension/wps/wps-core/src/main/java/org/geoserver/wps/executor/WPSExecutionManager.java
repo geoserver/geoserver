@@ -21,6 +21,9 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import net.opengis.wps10.ExecuteResponseType;
 import org.geoserver.config.GeoServer;
+import org.geoserver.jai.GeoServerTileCache;
+import org.geoserver.ows.Dispatcher;
+import org.geoserver.ows.Request;
 import org.geoserver.ows.XmlObjectEncodingResponse;
 import org.geoserver.platform.GeoServerExtensions;
 import org.geoserver.platform.resource.Resource;
@@ -94,6 +97,8 @@ public class WPSExecutionManager implements ApplicationContextAware, Application
      */
     private ProcessStatusTracker statusTracker;
 
+    private final GeoServerTileCache tileCache;
+
     /** The currently running processes */
     private Map<String, ProcessListenerNotifier> localProcesses = new ConcurrentHashMap<>();
 
@@ -107,10 +112,14 @@ public class WPSExecutionManager implements ApplicationContextAware, Application
     private GeoServer geoServer;
 
     public WPSExecutionManager(
-            GeoServer geoServer, WPSResourceManager resourceManager, ProcessStatusTracker statusTracker) {
+            GeoServer geoServer,
+            WPSResourceManager resourceManager,
+            ProcessStatusTracker statusTracker,
+            GeoServerTileCache tileCache) {
         this.resourceManager = resourceManager;
         this.statusTracker = statusTracker;
         this.geoServer = geoServer;
+        this.tileCache = tileCache;
     }
 
     WPSResourceManager getResourceManager() {
@@ -411,6 +420,7 @@ public class WPSExecutionManager implements ApplicationContextAware, Application
                     return execute();
                 } finally {
                     try {
+                        releaseTiles();
                         transfer.cleanup();
                     } finally {
                         resourceManager.finished(status.getExecutionId());
@@ -419,6 +429,15 @@ public class WPSExecutionManager implements ApplicationContextAware, Application
             } finally {
                 localProcesses.remove(status.getExecutionId());
             }
+        }
+
+        /**
+         * Removes the tiles rendered for the request of this execution. The Execute request finished before the
+         * asynchronous execution did, so its own cleanup missed them.
+         */
+        private void releaseTiles() {
+            Request request = Dispatcher.REQUEST.get();
+            if (request != null) tileCache.finished(request);
         }
 
         private ExecuteResponseType execute() {

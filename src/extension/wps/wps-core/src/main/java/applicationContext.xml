@@ -38,6 +38,7 @@
         <constructor-arg ref="geoServer" />
         <constructor-arg ref="wpsResourceManager" />
         <constructor-arg ref="processStatusTracker"/>
+        <constructor-arg ref="geoserverTileCache"/>
     </bean>    
     
     <!-- The default process runner, others may be around -->

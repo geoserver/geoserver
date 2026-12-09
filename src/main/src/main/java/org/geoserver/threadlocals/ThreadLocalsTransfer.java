@@ -31,14 +31,30 @@ public class ThreadLocalsTransfer {
 
     private List<ThreadLocalTransfer> transfers;
 
+    /** How the thread locals are collected. */
+    public enum Mode {
+        /** Transfers the values as they are, so values tied to the current request stay tied to it. */
+        LIVE,
+        /** Transfers copies that outlive the current request, see {@link ThreadLocalTransfer#collectDetached(Map)}. */
+        DETACHED
+    }
+
     /**
      * Starts and runs all registered {@link ThreadLocalsTransfer} objects and collects the associated thread locals in
-     * the storage object
+     * the storage object, in {@link Mode#LIVE} mode
      */
     public ThreadLocalsTransfer() {
+        this(Mode.LIVE);
+    }
+
+    /** Collects the thread locals of all registered {@link ThreadLocalTransfer} objects in the given mode. */
+    public ThreadLocalsTransfer(Mode mode) {
         transfers = GeoServerExtensions.extensions(ThreadLocalTransfer.class);
         for (ThreadLocalTransfer transfer : transfers) {
-            transfer.collect(storage);
+            switch (mode) {
+                case LIVE -> transfer.collect(storage);
+                case DETACHED -> transfer.collectDetached(storage);
+            }
         }
     }
 

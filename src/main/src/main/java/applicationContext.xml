@@ -312,10 +312,7 @@
   <bean id="enviromentInjector" class="org.geoserver.ows.EnviromentInjectionCallback"/>
   
   <!-- Thread local transfers -->
-  <bean id="dispatcherRequestTransfer" class="org.geoserver.threadlocals.PublicThreadLocalTransfer">
-    <constructor-arg index="0" value="org.geoserver.ows.Dispatcher"/>
-    <constructor-arg index="1" value="REQUEST"/>
-  </bean>
+  <bean id="dispatcherRequestTransfer" class="org.geoserver.threadlocals.DispatcherRequestThreadLocalTransfer"/>
   <bean id="adminRequestTransfer" class="org.geoserver.threadlocals.AdminRequestThreadLocalTransfer"/>
   <bean id="authenticationTransfer" class="org.geoserver.threadlocals.AuthenticationThreadLocalTransfer"/>
   <bean id="localPublishedTransfer" class="org.geoserver.threadlocals.LocalPublishedThreadLocalTransfer"/>

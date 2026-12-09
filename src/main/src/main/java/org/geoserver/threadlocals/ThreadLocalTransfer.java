@@ -23,6 +23,15 @@ public interface ThreadLocalTransfer {
      */
     void collect(Map<String, Object> storage);
 
+    /**
+     * Collects the current thread locals values into the storage, for work that outlives the current request. Values
+     * tied to the request lifetime must be replaced with copies that stay usable after the request ends. The default
+     * collects the values as they are, so an implementation that holds such values must override it.
+     */
+    default void collectDetached(Map<String, Object> storage) {
+        collect(storage);
+    }
+
     /** Set the thread local values in the current thread */
     void apply(Map<String, Object> storage);
 

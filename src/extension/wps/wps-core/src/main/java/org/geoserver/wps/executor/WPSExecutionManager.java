@@ -25,6 +25,7 @@ import org.geoserver.ows.XmlObjectEncodingResponse;
 import org.geoserver.platform.GeoServerExtensions;
 import org.geoserver.platform.resource.Resource;
 import org.geoserver.threadlocals.ThreadLocalsTransfer;
+import org.geoserver.threadlocals.ThreadLocalsTransfer.Mode;
 import org.geoserver.wps.ChainedProcessListener;
 import org.geoserver.wps.ProcessDismissedException;
 import org.geoserver.wps.ProcessEvent;
@@ -374,7 +375,7 @@ public class WPSExecutionManager implements ApplicationContextAware, Application
             // if we execute asynchronously we'll need to make sure all thread locals are
             // transferred (in particular, the executionId in WPSResourceManager)
             if (status.isAsynchronous()) {
-                this.transfer = new ThreadLocalsTransfer();
+                this.transfer = new ThreadLocalsTransfer(Mode.DETACHED);
             }
 
             // preparing the listener that will report

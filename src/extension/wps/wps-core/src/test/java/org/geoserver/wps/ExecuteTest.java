@@ -58,7 +58,9 @@ import org.geoserver.config.GeoServerInfo;
 import org.geoserver.config.SettingsInfo;
 import org.geoserver.data.test.MockData;
 import org.geoserver.data.test.SystemTestData;
+import org.geoserver.ows.Dispatcher;
 import org.geoserver.ows.HTTPHeadersCollector;
+import org.geoserver.ows.Request;
 import org.geoserver.ows.util.KvpUtils;
 import org.geoserver.platform.GeoServerExtensions;
 import org.geoserver.platform.ServiceException;
@@ -1333,6 +1335,32 @@ public class ExecuteTest extends WPSTestSupport {
         MonkeyProcess.exit("x2", fc, true);
         dom = waitForProcessEnd(statusLocation, 60);
         assertXpathExists("//wps:ProcessSucceeded", dom);
+    }
+
+    /**
+     * An asynchronous process reads the HTTP request of its Execute call as it was when the call ended, whatever
+     * happens to the request object afterwards.
+     */
+    @Test
+    public void testAsyncDetachedRequest() throws Exception {
+        MockHttpServletRequest request =
+                createRequest("wps?service=WPS&version=1.0.0&request=Execute&Identifier=gs:Monkey"
+                        + "&storeExecuteResponse=true&status=true&DataInputs=" + urlEncode("id=detached"));
+        request.addHeader("X-Test", "execute");
+        MockHttpServletResponse response = dispatch(request);
+        String statusLocation = getStatusLocation(dom(new ByteArrayInputStream(response.getContentAsByteArray())));
+
+        // the request object changes after the Execute call, for example when the container reuses it
+        request.removeHeader("X-Test");
+        request.addHeader("X-Test", "another call");
+
+        Request processRequest = MonkeyProcess.call("detached", Dispatcher.REQUEST::get);
+        MonkeyProcess.exit("detached", collectionOfThings(), true);
+        assertXpathExists("//wps:ProcessSucceeded", waitForProcessEnd(statusLocation, 60));
+
+        assertEquals("Execute", processRequest.getRequest());
+        assertEquals("execute", processRequest.getHttpRequest().getHeader("X-Test"));
+        assertNull(processRequest.getHttpResponse());
     }
 
     @Test

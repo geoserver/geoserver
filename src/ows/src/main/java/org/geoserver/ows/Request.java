@@ -125,6 +125,21 @@ public class Request {
         this.timestamp = other.timestamp;
         this.operation = other.operation;
         this.identifier = other.identifier;
+        this.postRequestElementName = other.postRequestElementName;
+        this.acceptVersions = other.acceptVersions;
+        this.soapNamespace = other.soapNamespace;
+    }
+
+    /**
+     * Returns a copy of this request for work that continues after the response is sent. Its HTTP request is a
+     * {@link DetachedHttpServletRequest}, and it has no HTTP response and no body reader.
+     */
+    public Request detach() {
+        Request copy = new Request(this);
+        copy.httpRequest = httpRequest == null ? null : new DetachedHttpServletRequest(httpRequest);
+        copy.httpResponse = null;
+        copy.input = null;
+        return copy;
     }
 
     /** Returns the raw http request being handled by the {@link Dispatcher} */

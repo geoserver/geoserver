@@ -7,6 +7,7 @@ package org.geoserver.wps;
 
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -27,7 +28,8 @@ public class MonkeyProcess {
         Exit,
         SetProgress,
         Exception,
-        Wait
+        Wait,
+        Call
     }
 
     static Map<String, BlockingQueue<Command>> commands = new ConcurrentHashMap<>();
@@ -36,6 +38,10 @@ public class MonkeyProcess {
         CommandType type;
 
         Object value;
+
+        Object result;
+
+        Exception error;
 
         CountDownLatch latch;
 
@@ -80,6 +86,16 @@ public class MonkeyProcess {
         }
     }
 
+    /** Runs the action on the thread executing the process, and returns its result or throws its exception. */
+    @SuppressWarnings("unchecked") // the result comes from the action, which returns a T
+    public static <T> T call(String id, Callable<T> action) throws Exception {
+        Command command = new Command(CommandType.Call, action);
+        getCommandQueue(id).put(command);
+        command.waitFor();
+        if (command.error != null) throw command.error;
+        return (T) command.result;
+    }
+
     public static void wait(String id, long wait) throws InterruptedException {
         getCommandQueue(id).put(new Command(CommandType.Wait, wait));
     }
@@ -117,6 +133,13 @@ public class MonkeyProcess {
                 } else if (command.type == CommandType.Wait) {
                     long wait = ((Number) command.value).longValue();
                     Thread.sleep(wait);
+                } else if (command.type == CommandType.Call) {
+                    // the error goes back to the caller, so the process stays alive for the next command
+                    try {
+                        command.result = ((Callable<?>) command.value).call();
+                    } catch (Exception e) {
+                        command.error = e;
+                    }
                 } else {
                     ProcessException exception = (ProcessException) command.value;
                     listener.exceptionOccurred(exception);

@@ -10,6 +10,8 @@ The Settings page controls the global GeoServer security settings.
 
 This option sets the active [role service](../usergrouprole/roleservices.md) (provides information about roles). Role services are managed on the [Users, Groups, Roles](ugr.md) page. There can be only one active role service at one time.
 
+If the active role service cannot be loaded when GeoServer starts, for example because its roles file is damaged, GeoServer uses the `default` role service instead, and users get the roles of the `default` role service until the problem is fixed. The administrator home page lists the role service that was replaced, with the reason, and the log has the full error.
+
 ## Encryption
 
 The GeoServer user interface (UI) can sometimes expose parameters in plain text inside the URLs. As a result, it may be desirable to encrypt the URL parameters. To enable encryption, select **Encrypt web admin URL parameters**. This will configure GeoServer to uses a PBE-based [Password encryption](../passwd.md#security_passwd_encryption).

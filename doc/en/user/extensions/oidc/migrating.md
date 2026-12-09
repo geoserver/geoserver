@@ -30,8 +30,8 @@ GeoServer 3.x **does not fail to start** when it finds security filters or role 
 For example, opening a GeoServer 2.x data directory whose `web` chain used an `openIdConnectAuthentication` filter named `keycloak-oidc` produces, on the administrator home page:
 
 ```text
-The following security components could not be loaded and have been disabled. They were most likely created
-by a community plugin that is not installed in this GeoServer; reconfigure or remove them and restart GeoServer:
+The following security components could not be loaded and have been disabled. Correct or remove each one, or
+install the plugin that created it, and restart GeoServer:
 
   * keycloak-oidc (gs-sec-oauth2-openid-connect (OpenID Connect / Azure AD)): Created by the no longer installed
     plugin gs-sec-oauth2-openid-connect (OpenID Connect / Azure AD); reconfigure it with the current

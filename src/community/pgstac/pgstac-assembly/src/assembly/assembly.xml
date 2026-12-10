@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<!--
+ Copyright (C) 2026 - Open Source Geospatial Foundation. All rights reserved.
+ This code is licensed under the GPL 2.0 license, available at the root
+ application directory.
+ -->
+<assembly>
+  <id>pgstac-plugin</id>
+  <formats>
+    <format>zip</format>
+  </formats>
+  <includeBaseDirectory>false</includeBaseDirectory>
+  <fileSets>
+    <fileSet>
+      <directory>target/dependency</directory>
+      <outputDirectory/>
+      <!-- the OGC API core and its libraries, as in the OGC API features plugin -->
+      <excludes>
+        <exclude>jackson-dataformat-cbor-*</exclude>
+        <exclude>jackson-dataformat-xml-*</exclude>
+      </excludes>
+      <includes>
+        <include>gs-*pgstac*.jar</include>
+        <include>gs-ogcapi-core-*.jar</include>
+        <include>gt-cql2-*.jar</include>
+        <include>swagger-core-*.jar</include>
+        <include>jackson-core-2*.jar</include> <!-- for swagger -->
+        <include>jackson-databind-2*.jar</include> <!-- for swagger -->
+        <include>jackson-dataformat-*.jar</include>
+        <include>jackson-module-jaxb*.jar</include>
+        <include>swagger-models-*.jar</include>
+        <include>snakeyaml-*.jar</include>
+        <include>validation-api*.jar</include>
+      </includes>
+    </fileSet>
+    <fileSet>
+      <directory>${geoserverBaseDir}/community/target/html/licenses</directory>
+      <outputDirectory/>
+      <includes>
+        <include>GPL.html</include>
+      </includes>
+    </fileSet>
+  </fileSets>
+</assembly>

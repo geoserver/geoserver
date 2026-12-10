@@ -16,6 +16,7 @@ import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.FactoryBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
+import org.springframework.core.env.Environment;
 
 /** Builds a OWS {@link Service} object finding all OGC API controllers */
 public class APIServiceFactoryBean implements FactoryBean, ApplicationContextAware {
@@ -29,6 +30,13 @@ public class APIServiceFactoryBean implements FactoryBean, ApplicationContextAwa
     public APIServiceFactoryBean(String serviceName, String version) {
         this.serviceName = serviceName;
         this.version = new Version(version);
+    }
+
+    /** Builds the service of the {@link APIService} annotated {@code serviceClass}, with its name and version. */
+    public APIServiceFactoryBean(Class<?> serviceClass) {
+        this(
+                APIDispatcher.getApiServiceAnnotation(serviceClass).service(),
+                APIDispatcher.getApiServiceAnnotation(serviceClass).version());
     }
 
     @Override
@@ -48,10 +56,14 @@ public class APIServiceFactoryBean implements FactoryBean, ApplicationContextAwa
 
     @Override
     public void setApplicationContext(ApplicationContext applicationContext) throws BeansException {
+        // resolved here, not through APIDispatcher: GeoServerExtensions may not know the context yet at this stage
+        Environment environment = applicationContext.getEnvironment();
+        // the name can be a placeholder, like the @APIService one it must match
+        String serviceName = environment.resolvePlaceholders(this.serviceName);
         List<Object> serviceBeans = applicationContext.getBeansWithAnnotation(APIService.class).values().stream()
                 .filter(bean -> {
                     APIService annotation = APIDispatcher.getApiServiceAnnotation(bean.getClass());
-                    return serviceName.equalsIgnoreCase(annotation.service())
+                    return serviceName.equalsIgnoreCase(APIDispatcher.getServiceName(annotation, environment))
                             && version.equals(new Version(annotation.version()));
                 })
                 .collect(Collectors.toList());
@@ -100,7 +112,8 @@ public class APIServiceFactoryBean implements FactoryBean, ApplicationContextAwa
                 .sorted()
                 .collect(Collectors.toList());
 
-        this.service = new Service(annotation.service(), coreBean, version, operations);
-        this.service.setCustomCapabilitiesLink("../" + annotation.landingPage());
+        String name = APIDispatcher.getServiceName(annotation, environment);
+        this.service = new Service(name, coreBean, version, operations);
+        this.service.setCustomCapabilitiesLink("../" + APIDispatcher.getLandingPage(annotation, environment));
     }
 }

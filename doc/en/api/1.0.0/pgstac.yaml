@@ -1,0 +1,637 @@
+---
+swagger: '2.0'
+info:
+  version: 1.0.0
+  title: GeoServer PgSTAC
+  description: Manages the settings of the PgSTAC STAC API community module, the queryables of its PgSTAC database, the layers publishing its collections and their summaries
+  contact:
+    name: GeoServer
+    email: 'geoserver-user@discourse.osgeo.org'
+    url: 'https://geoserver.org/comm/'
+host: localhost:8080
+basePath: /geoserver/rest
+
+paths:
+
+  /services/stac/settings:
+    get:
+      operationId: getPgStacSettings
+      tags:
+       - "PgSTAC"
+      summary: Get the PgSTAC service settings
+      description: |
+                   Returns the global settings of the STAC API, connection and access rules included.
+                   The database password (connection parameter passwd) is returned encrypted.
+                   The format can also be chosen with an extension: settings.xml, settings.json, settings.html.
+      produces:
+        - application/xml
+        - application/json
+        - text/html
+      responses:
+        200:
+          description: OK
+          schema:
+            $ref: "#/definitions/PgStacSettings"
+          examples:
+            application/xml: |
+              <pgstac>
+                <enabled>true</enabled>
+                <name>STAC</name>
+                <title>STAC API</title>
+                <abstrct>Earth observation catalog</abstrct>
+                <maxFeatures>1000</maxFeatures>
+                <defaultPageSize>10</defaultPageSize>
+                <skipNumberMatched>false</skipNumberMatched>
+                <useApiHydrate>false</useApiHydrate>
+                <statementTimeout>60</statementTimeout>
+                <serviceLevel>DISABLED</serviceLevel>
+                <connectionParameters>
+                  <entry key="dbtype">postgis</entry>
+                  <entry key="host">localhost</entry>
+                  <entry key="port">5432</entry>
+                  <entry key="database">pgstac</entry>
+                  <entry key="user">geoserver</entry>
+                  <entry key="passwd">crypt1:...</entry>
+                </connectionParameters>
+                <collectionAccessRules>
+                  <pgstacAccessRule>
+                    <cqlFilter>"id" = 'restricted'</cqlFilter>
+                    <roles>
+                      <string>ROLE_S2</string>
+                    </roles>
+                  </pgstacAccessRule>
+                </collectionAccessRules>
+                <itemAccessRules/>
+              </pgstac>
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+    put:
+      operationId: putPgStacSettings
+      tags:
+       - "PgSTAC"
+      summary: Update the PgSTAC service settings
+      description: |
+                   Copies the members present in the body onto the current settings, the others keep their value.
+                   The password can be sent encrypted, as returned by GET, or in plain text, and is stored encrypted.
+      consumes:
+        - application/xml
+        - text/xml
+        - application/json
+        - text/json
+      parameters:
+        - name: body
+          in: body
+          required: true
+          description: The settings to change
+          schema:
+            $ref: "#/definitions/PgStacSettings"
+      responses:
+        200:
+          description: OK
+        400:
+          description: Bad Request. The body cannot be parsed, or an access rule filter cannot be run by PgSTAC.
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+    post:
+      operationId: postPgStacSettings
+      tags:
+       - "PgSTAC"
+      description: Invalid. Use PUT to change the settings.
+      responses:
+        405:
+          description: Method Not Allowed
+
+  /services/stac/queryables:
+    get:
+      operationId: getPgStacQueryables
+      tags:
+       - "PgSTAC"
+      summary: List the PgSTAC queryables
+      description: Returns every row of the PgSTAC queryables table, ordered by name.
+      produces:
+        - application/json
+      responses:
+        200:
+          description: OK
+          schema:
+            $ref: "#/definitions/QueryableList"
+          examples:
+            application/json: |
+              {
+                "queryables": [
+                  {
+                    "name": "eo:cloud_cover",
+                    "collection_ids": null,
+                    "definition": {"type": "number"},
+                    "property_path": null,
+                    "property_wrapper": "to_float",
+                    "property_index_type": "BTREE"
+                  }
+                ]
+              }
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+
+  /services/stac/queryables/{name}:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        type: string
+        description: The property name, for example eo:cloud_cover
+    get:
+      operationId: getPgStacQueryable
+      tags:
+       - "PgSTAC"
+      summary: Get the entries of one queryable
+      description: Returns the rows of the property, one per set of collections.
+      produces:
+        - application/json
+      responses:
+        200:
+          description: OK
+          schema:
+            $ref: "#/definitions/QueryableList"
+        404:
+          description: Not Found. The property has no entry.
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+    put:
+      operationId: putPgStacQueryable
+      tags:
+       - "PgSTAC"
+      summary: Create or replace a queryable
+      description: |
+                   Registers the property for the collections in the body, replacing the entry for the same collections.
+                   A name in the body is ignored. PgSTAC creates or drops the matching index, which can take a while on
+                   large catalogs.
+      consumes:
+        - application/json
+      parameters:
+        - name: body
+          in: body
+          required: true
+          schema:
+            $ref: "#/definitions/Queryable"
+      responses:
+        200:
+          description: OK
+        400:
+          description: Bad Request. The body is not a JSON object, or PgSTAC refuses its content.
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+    delete:
+      operationId: deletePgStacQueryable
+      tags:
+       - "PgSTAC"
+      summary: Remove a queryable
+      description: Removes the entry of the property for exactly the given collections, or the one for all collections.
+      parameters:
+        - name: collections
+          in: query
+          required: false
+          type: array
+          items:
+            type: string
+          collectionFormat: csv
+          description: The collections of the entry to remove; leave out for the entry applying to all collections
+      responses:
+        200:
+          description: OK
+        404:
+          description: Not Found. No entry for the property and collections.
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+
+  /services/stac/collections/{collection}/layers:
+    parameters:
+      - $ref: "#/parameters/Collection"
+    get:
+      operationId: getPgStacCollectionLayers
+      tags:
+       - "PgSTAC"
+      summary: List the layers of a collection
+      produces:
+        - application/json
+      responses:
+        200:
+          description: OK
+          schema:
+            $ref: "#/definitions/LayerReferences"
+          examples:
+            application/json: |
+              {
+                "layers": [
+                  {
+                    "name": "s2-rgb",
+                    "href": "http://localhost:8080/geoserver/rest/services/stac/collections/sentinel-2-l2a/layers/s2-rgb"
+                  }
+                ]
+              }
+        404:
+          description: Not Found. No such collection.
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+    post:
+      operationId: postPgStacCollectionLayer
+      tags:
+       - "PgSTAC"
+      summary: Publish a new layer
+      description: Publishes the layer as an image mosaic of the collection items. The first layer becomes the default one.
+      consumes:
+        - application/json
+      parameters:
+        - $ref: "#/parameters/Layer"
+      responses:
+        201:
+          description: Created. The Location header links the new layer.
+        400:
+          description: Bad Request. The layer has no name, an unknown workspace or CRS, or invalid bands.
+        404:
+          description: Not Found. No such collection.
+        409:
+          description: Conflict. The collection has a layer with that name, or the workspace a store with that name.
+        412:
+          description: Precondition Failed. The collection has no item to set the mosaic up from.
+        417:
+          description: Expectation Failed. A band has no item to set its mosaic up from.
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+
+  /services/stac/collections/{collection}/layers/{layer}:
+    parameters:
+      - $ref: "#/parameters/Collection"
+      - name: layer
+        in: path
+        required: true
+        type: string
+        description: The layer name
+    get:
+      operationId: getPgStacCollectionLayer
+      tags:
+       - "PgSTAC"
+      summary: Get a layer of a collection
+      description: The cogPassword is returned encrypted.
+      produces:
+        - application/json
+      responses:
+        200:
+          description: OK
+          schema:
+            $ref: "#/definitions/CollectionLayer"
+        404:
+          description: Not Found. No such collection or layer.
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+    put:
+      operationId: putPgStacCollectionLayer
+      tags:
+       - "PgSTAC"
+      summary: Publish a layer, replacing the one with that name
+      description: The name comes from the path, a body naming another layer is refused.
+      consumes:
+        - application/json
+      parameters:
+        - $ref: "#/parameters/Layer"
+      responses:
+        200:
+          description: OK. The layer replaced the previous one.
+        201:
+          description: Created. The Location header links the new layer.
+        400:
+          description: Bad Request. The body names another layer, or the layer is invalid.
+        404:
+          description: Not Found. No such collection.
+        409:
+          description: Conflict. The workspace has a store with that name.
+        412:
+          description: Precondition Failed. The collection has no item to set the mosaic up from.
+        417:
+          description: Expectation Failed. A band has no item to set its mosaic up from.
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+    delete:
+      operationId: deletePgStacCollectionLayer
+      tags:
+       - "PgSTAC"
+      summary: Remove a layer
+      description: Removes the layer with its store and generated style. Another layer becomes the default if it was.
+      responses:
+        200:
+          description: OK
+        404:
+          description: Not Found. No such collection or layer.
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+
+  /services/stac/collections/{collection}/layer:
+    parameters:
+      - $ref: "#/parameters/Collection"
+    get:
+      operationId: getPgStacDefaultCollectionLayer
+      tags:
+       - "PgSTAC"
+      summary: Get the default layer of a collection
+      produces:
+        - application/json
+      responses:
+        200:
+          description: OK
+          schema:
+            $ref: "#/definitions/CollectionLayer"
+        404:
+          description: Not Found. No such collection, or it has no layers.
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+    put:
+      operationId: putPgStacDefaultCollectionLayer
+      tags:
+       - "PgSTAC"
+      summary: Publish the default layer
+      description: |
+                   Publishes the layer as the default one of the collection. The previous default layer is removed,
+                   whatever its name, once the new one is published. POST does the same.
+      consumes:
+        - application/json
+      parameters:
+        - $ref: "#/parameters/Layer"
+      responses:
+        200:
+          description: OK. The layer replaced the previous default.
+        201:
+          description: Created. The collection had no layers.
+        400:
+          description: Bad Request. The layer is invalid.
+        404:
+          description: Not Found. No such collection.
+        409:
+          description: Conflict. The workspace has a store with that name.
+        412:
+          description: Precondition Failed. The collection has no item to set the mosaic up from.
+        417:
+          description: Expectation Failed. A band has no item to set its mosaic up from.
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+    delete:
+      operationId: deletePgStacDefaultCollectionLayer
+      tags:
+       - "PgSTAC"
+      summary: Remove the default layer
+      description: Another layer of the collection becomes the default.
+      responses:
+        200:
+          description: OK
+        404:
+          description: Not Found. No such collection, or it has no layers.
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+
+  /services/stac/collections/{collection}/summaries/recompute:
+    parameters:
+      - $ref: "#/parameters/Collection"
+    post:
+      operationId: postPgStacSummariesRecompute
+      tags:
+       - "PgSTAC"
+      summary: Recompute the summaries and extent of a collection
+      description: |
+                   Sets a minimum and maximum summary for each numeric queryable of the collection, from the items having
+                   the property, and the spatial and temporal extent from the items. Other summaries are kept as stored.
+                   Transactions do not need to be enabled.
+      produces:
+        - application/json
+      responses:
+        200:
+          description: OK. The stored summaries and extent.
+          examples:
+            application/json: |
+              {
+                "summaries": {"eo:cloud_cover": {"minimum": 0.5, "maximum": 98.2}},
+                "extent": {
+                  "spatial": {"bbox": [[5.9, 45.8, 10.5, 47.8]]},
+                  "temporal": {"interval": [["2024-01-02T10:20:31+00:00", "2024-06-29T10:30:19+00:00"]]}
+                }
+              }
+        404:
+          description: Not Found. No such collection.
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+
+parameters:
+  Collection:
+    name: collection
+    in: path
+    required: true
+    type: string
+    description: The collection id
+  Layer:
+    name: body
+    in: body
+    required: true
+    schema:
+      $ref: "#/definitions/CollectionLayer"
+
+definitions:
+  PgStacSettings:
+    title: pgstac
+    type: object
+    properties:
+      enabled:
+        type: boolean
+        description: When false, the STAC API answers no request
+      title:
+        type: string
+        description: Title of the landing page
+      abstrct:
+        type: string
+        description: Description of the landing page
+      maxFeatures:
+        type: integer
+        description: Largest page returned, caps the requested limit
+      defaultPageSize:
+        type: integer
+        description: Page size when the request has no limit
+      skipNumberMatched:
+        type: boolean
+        description: When true, searches do not count the matching items
+      useApiHydrate:
+        type: boolean
+        description: When true, items are hydrated in GeoServer instead of in the database
+      statementTimeout:
+        type: integer
+        description: Seconds a database call can run before being cancelled, 0 for no limit
+      serviceLevel:
+        type: string
+        description: Whether administrators can change the catalog with the STAC transaction requests
+        enum:
+          - DISABLED
+          - TRANSACTIONAL
+      connectionParameters:
+        type: object
+        description: The PostGIS style connection parameters, as entry elements with a key attribute in XML
+        additionalProperties:
+          type: string
+      collectionAccessRules:
+        type: array
+        items:
+          $ref: "#/definitions/AccessRule"
+      itemAccessRules:
+        type: array
+        items:
+          $ref: "#/definitions/AccessRule"
+  AccessRule:
+    title: pgstacAccessRule
+    type: object
+    properties:
+      collection:
+        type: string
+        description: The collection an item rule applies to, missing on collection rules
+      cqlFilter:
+        type: string
+        description: ECQL filter selecting the collections or items the rule hides
+      roles:
+        type: array
+        description: The roles allowed to see what the filter selects
+        items:
+          type: string
+  QueryableList:
+    title: queryables
+    type: object
+    properties:
+      queryables:
+        type: array
+        items:
+          $ref: "#/definitions/Queryable"
+  Queryable:
+    title: queryable
+    description: One row of the PgSTAC queryables table
+    type: object
+    properties:
+      name:
+        type: string
+        description: The property name, read only
+      collection_ids:
+        type: array
+        description: The collections the entry applies to, null for all of them
+        items:
+          type: string
+      definition:
+        type: object
+        description: The JSON schema of the property
+      property_path:
+        type: array
+        description: The keys under which the value is read in the item, when not those of the name
+        items:
+          type: string
+      property_wrapper:
+        type: string
+        description: The PgSTAC function converting the stored value, for example to_float; text when null
+      property_index_type:
+        type: string
+        description: The index to create on the property, for example BTREE; no index when null
+  LayerReferences:
+    title: layers
+    type: object
+    properties:
+      layers:
+        type: array
+        items:
+          type: object
+          properties:
+            name:
+              type: string
+            href:
+              type: string
+  CollectionLayer:
+    title: layer
+    description: A layer publishing the collection, as in the OpenSearch for EO layer API
+    type: object
+    properties:
+      workspace:
+        type: string
+        description: The workspace the layer is published in
+      layer:
+        type: string
+        description: The layer name, unique within the collection
+      defaultLayer:
+        type: boolean
+        description: Whether this is the default layer of the collection
+      separateBands:
+        type: boolean
+        description: Whether each band is a file of its own, read from an asset of its own
+      bands:
+        type: array
+        description: The bands of the layer, in order, as asset keys or as key[index] for one band of a file
+        items:
+          type: string
+      browseBands:
+        type: array
+        description: The one (gray) or three (RGB) bands of the default style, when not the layer bands
+        items:
+          type: string
+      bandAssetKeys:
+        type: object
+        description: The asset key of each band, when not the band name
+        additionalProperties:
+          type: string
+      heterogeneousCRS:
+        type: boolean
+        description: Whether the granules come in different coordinate reference systems
+      mosaicCRS:
+        type: string
+        description: The coordinate reference system the layer is published in, for example EPSG:3857
+      timeRanges:
+        type: boolean
+        description: Whether the time dimension uses the start and end of the items
+      cog:
+        type: boolean
+        description: Whether the granules are Cloud Optimized GeoTIFFs read remotely
+      cogUser:
+        type: string
+        description: The user reading the remote files
+      cogPassword:
+        type: string
+        description: The password reading the remote files, returned encrypted, accepted encrypted or in plain text
+      cogRangeReader:
+        type: string
+        description: The class reading the remote byte ranges, when not the default one
+    example:
+      workspace: sentinel
+      layer: s2-rgb
+      defaultLayer: true
+      separateBands: true
+      bands: ["B04", "B03", "B02"]
+      heterogeneousCRS: true
+      mosaicCRS: "EPSG:3857"
+      timeRanges: false
+      cog: false

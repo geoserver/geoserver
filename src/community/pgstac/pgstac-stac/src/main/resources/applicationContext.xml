@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~  (c) 2026 Open Source Geospatial Foundation - all rights reserved
+  ~  This code is licensed under the GPL 2.0 license, available at the root
+  ~  application directory.
+  -->
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+  <!-- PgStacService itself is picked up by the org.geoserver.pgstac scan in gs-pgstac-core -->
+
+  <!-- fails the startup when the service name or path clashes with another OGC API service -->
+  <bean id="pgstacServiceCheck" class="org.geoserver.pgstac.stac.PgStacServiceCheck"/>
+
+  <!-- Bridges the OGC API service to an OWS service, with the name and version of its @APIService -->
+  <bean id="pgstacServiceFactory" class="org.geoserver.ogcapi.APIServiceFactoryBean">
+    <constructor-arg type="java.lang.Class" value="org.geoserver.pgstac.stac.PgStacService"/>
+  </bean>
+
+  <bean id="pgstacStacExtension" class="org.geoserver.platform.ModuleStatusImpl">
+    <constructor-arg index="0" value="gs-pgstac-stac"/>
+    <constructor-arg index="1" value="PgSTAC STAC API"/>
+  </bean>
+</beans>

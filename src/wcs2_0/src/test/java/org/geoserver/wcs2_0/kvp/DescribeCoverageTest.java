@@ -6,6 +6,9 @@ package org.geoserver.wcs2_0.kvp;
 
 import static org.custommonkey.xmlunit.XMLAssert.assertXpathEvaluatesTo;
 import static org.geoserver.data.test.MockData.TASMANIA_DEM;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 
 import java.util.ArrayList;
@@ -883,5 +886,13 @@ public class DescribeCoverageTest extends WCSTestSupport {
             info.setCiteCompliant(false);
             gs.save(info);
         }
+    }
+
+    @Test
+    public void testEmptyRequest() throws Exception {
+        // a GET without parameters used to break the exception handler lookup with a NPE
+        MockHttpServletResponse response = getAsServletResponse("wcs");
+        assertNotEquals(500, response.getStatus());
+        assertThat(response.getContentAsString(), containsString("ExceptionReport"));
     }
 }

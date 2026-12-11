@@ -10,6 +10,7 @@ import static org.geoserver.data.test.MockData.ROTATED_CAD;
 import static org.geoserver.data.test.MockData.TASMANIA_BM;
 import static org.geoserver.data.test.MockData.TASMANIA_DEM;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
@@ -27,7 +28,11 @@ import org.geoserver.config.GeoServerInfo;
 import org.geoserver.config.ResourceErrorHandling;
 import org.geoserver.data.test.MockData;
 import org.geoserver.data.test.SystemTestData;
+import org.geoserver.ows.Request;
+import org.geoserver.platform.GeoServerExtensions;
+import org.geoserver.platform.Service;
 import org.geoserver.wcs.test.WCSTestSupport;
+import org.geotools.util.Version;
 import org.junit.Before;
 import org.junit.Test;
 import org.w3c.dom.Document;
@@ -86,6 +91,18 @@ public class DescribeCoverageTest extends WCSTestSupport {
         assertEquals("InvalidParameterValue", element.getAttribute("code"));
         assertEquals("coverage", element.getAttribute("locator"));
         assertTrue(element.getTextContent().contains("plop"));
+    }
+
+    @Test
+    public void testCanHandleWithoutKvp() {
+        // with all WCS modules deployed a GET without parameters resolves to WCS 2.0 and reaches
+        // this handler's version guessing with a null raw kvp
+        Request request = new Request();
+        request.setGet(true);
+        request.setService("WCS");
+        Service wcs20 = new Service("wcs", null, new Version("2.0.1"), List.of("DescribeCoverage"));
+        WCS10ServiceExceptionHandler handler = GeoServerExtensions.bean(WCS10ServiceExceptionHandler.class);
+        assertFalse(handler.canHandle(wcs20, request));
     }
 
     @Test

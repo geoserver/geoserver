@@ -98,7 +98,6 @@ public class GeoServerOAuth2LoginAuthenticationProvider extends AbstractFilterPr
         lBuilder.setConfiguration(lConfig);
         lBuilder.setSecurityManager(securityManager);
         lBuilder.setEventPublisher(context);
-        lBuilder.setClientRegistrationRegistry(getOptionalBean(OAuth2ClientRegistrationRegistry.class));
         lBuilder.setHttpSecurityCustomizer(lHttpCustomizer);
         lBuilder.setClientRegistrationCustomizer(lClientCustomizer);
         if (lBuilderCustomizer != null) {

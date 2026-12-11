@@ -69,15 +69,6 @@
 		
 	<bean id="oidcIdTokenDecoderFactory" class="org.geoserver.security.oauth2.spring.GeoServerOidcIdTokenDecoderFactory"/>
 
-	<!--
-		Application-wide registry of every active OAuth2 filter's ClientRegistration entries. Shared by every
-		GeoServerOAuth2LoginAuthenticationFilter so that Spring's OAuth2 redirect / login filters can resolve scoped
-		registration IDs owned by sibling filters — fixes the Spring Security 7 InvalidClientRegistrationIdException
-		that bit multi-OIDC-filter deployments under the previous per-filter-private repository design.
-	-->
-	<bean id="geoServerOAuth2ClientRegistrationRegistry"
-		class="org.geoserver.security.oauth2.login.OAuth2ClientRegistrationRegistry"/>
-
 	<!-- Recognizes authentication filters / role services created by removed OAuth2/OIDC community plugins
 	     (openid-connect/azure, keycloak, google, github, geonode) in an old data directory, so they are cleanly
 	     disabled and reported for migration instead of relying only on the core generic fallback. -->

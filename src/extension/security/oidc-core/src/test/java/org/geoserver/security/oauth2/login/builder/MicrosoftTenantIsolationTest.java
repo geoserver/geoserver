@@ -270,7 +270,7 @@ public class MicrosoftTenantIsolationTest {
     }
 
     private ClientRegistration registrationOf(GeoServerOAuth2LoginFilterConfig pConfig, String pBaseRegId) {
-        ClientRegistrationRepository repo = new ClientRegistrationFactory(pConfig, null).build(event -> {}, null, this);
+        ClientRegistrationRepository repo = new ClientRegistrationFactory(pConfig, null).build(event -> {}, this);
         ClientRegistration reg = repo.findByRegistrationId(scopedRegId(pConfig.getName(), pBaseRegId));
         assertNotNull("registration should have been built for " + pBaseRegId, reg);
         return reg;

@@ -501,9 +501,9 @@ public class MapsService {
             Object nearest = nearestTime();
             return nearest != null ? formatDatetime(nearest) : requested;
         }
-        Object time = request.getTime() != null && !request.getTime().isEmpty()
-                ? request.getTime().get(0)
-                : getDefaultTime(request);
+        List<Object> times = request.getTime();
+        // a null time stands for the dimension default
+        Object time = times.isEmpty() || times.get(0) == null ? getDefaultTime(request) : times.get(0);
         return time != null ? formatDatetime(time) : null;
     }
 
@@ -526,16 +526,16 @@ public class MapsService {
      * aspect to report.
      */
     private Object getDefaultTime(GetMapRequest request) {
-        ResourceInfo timed = timeDimensionResource(request);
+        ResourceInfo timed = dimensionResource(request, ResourceInfo.TIME);
         return timed != null ? wmsFacade.getDefaultTime(timed) : null;
     }
 
-    /** The first requested layer having a time dimension enabled, null when none of them has one. */
-    private static ResourceInfo timeDimensionResource(GetMapRequest request) {
+    /** The first requested layer having the given dimension enabled, null when none of them has it. */
+    private static ResourceInfo dimensionResource(GetMapRequest request, String dimensionName) {
         for (MapLayerInfo layer : request.getLayers()) {
             ResourceInfo resource = layer.getResource();
-            DimensionInfo time = resource.getMetadata().get(ResourceInfo.TIME, DimensionInfo.class);
-            if (time != null && time.isEnabled()) return resource;
+            DimensionInfo dimension = resource.getMetadata().get(dimensionName, DimensionInfo.class);
+            if (dimension != null && dimension.isEnabled()) return resource;
         }
         return null;
     }
@@ -866,8 +866,20 @@ public class MapsService {
         if (extent.subset() != null && conf.generalSubsetting(wmsInfo)) {
             applyExtraDimensions(extent.subset(), request, rawKvp);
         }
+        applyDefaultDimensions(request);
         request.setRawKvp(rawKvp);
         return request;
+    }
+
+    /** Makes a request with no time or elevation render the layer default ones, as WMS GetMap does. */
+    private static void applyDefaultDimensions(GetMapRequest request) {
+        // the renderer replaces a null value with the dimension default, while an empty list means no filter at all
+        if (request.getTime().isEmpty() && dimensionResource(request, ResourceInfo.TIME) != null) {
+            request.setTime(Collections.singletonList(null));
+        }
+        if (request.getElevation().isEmpty() && dimensionResource(request, ResourceInfo.ELEVATION) != null) {
+            request.setElevation(Collections.singletonList(null));
+        }
     }
 
     /** Rejects the parameter combinations the scaling and display resolution classes declare invalid. */
@@ -1646,7 +1658,7 @@ public class MapsService {
      * dimension, the others being drawn whole, so the map needs one such layer and not all of them.
      */
     private void setupTimeSubset(String datetime, GetMapRequest request) throws ParseException {
-        if (timeDimensionResource(request) == null) {
+        if (dimensionResource(request, ResourceInfo.TIME) == null) {
             throw new APIException(
                     INVALID_PARAMETER_VALUE,
                     "The time dimension is not enabled on any of the requested collections",

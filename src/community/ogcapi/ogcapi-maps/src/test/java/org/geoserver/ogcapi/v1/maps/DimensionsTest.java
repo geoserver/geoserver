@@ -277,6 +277,47 @@ public class DimensionsTest extends MapsTestSupport {
                         .getStatus());
     }
 
+    /**
+     * With no datetime nor elevation the map draws the dimension defaults, as WMS does, here the latest time and the
+     * lowest elevation, rather than every feature.
+     */
+    @Test
+    public void testDefaultDimensionValues() throws Exception {
+        // only the NE feature starts on the latest day
+        setupDimension(TIME_WITH_START_END, ResourceInfo.TIME, "startTime", DimensionPresentation.LIST, null);
+        BufferedImage latestTime = quadrantMap("");
+        assertTransparent(latestTime, NW);
+        assertTransparent(latestTime, SW);
+        assertOpaque(latestTime, NE);
+
+        // and it is the only one not starting at the lowest elevation
+        clearVectorDimensions();
+        setupDimension(TIME_WITH_START_END, ResourceInfo.ELEVATION, "startElevation", DimensionPresentation.LIST, null);
+        BufferedImage lowestElevation = quadrantMap("");
+        assertOpaque(lowestElevation, NW);
+        assertOpaque(lowestElevation, SW);
+        assertTransparent(lowestElevation, NE);
+    }
+
+    /** The same on a raster mosaic, which would otherwise read and mosaic every time slice. */
+    @Test
+    public void testDefaultTimeRaster() throws Exception {
+        setupRasterDimension(TIMESERIES, ResourceInfo.TIME, DimensionPresentation.LIST, null, null, null);
+        String url = "ogc/maps/v1/collections/sf:timeseries/map?f=image/png&width=50&height=50";
+        MockHttpServletResponse response = getAsServletResponse(url);
+        assertEquals(200, response.getStatus());
+        assertThat(response.getHeader("Warning"), containsString("Default value used: time=2019-01-01T00:00:00.000Z"));
+    }
+
+    /** The same for the elevation of a raster, defaulting to the lowest one. */
+    @Test
+    public void testDefaultElevationRaster() throws Exception {
+        String url = "ogc/maps/v1/collections/sf:watertemp/map?f=image/png&width=50&height=50";
+        MockHttpServletResponse response = getAsServletResponse(url);
+        assertEquals(200, response.getStatus());
+        assertThat(response.getHeader("Warning"), containsString("Default value used: elevation=0.0"));
+    }
+
     /** /conf/datetime/subset-definition D: the same rule on the time axis, through both spellings of the parameter. */
     @Test
     public void testTimeOutsideDimensionValuesNotFound() throws Exception {

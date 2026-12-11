@@ -247,10 +247,7 @@ public class GeoServerOAuth2LoginProxyBaseUrlTest extends GeoServerSystemTestSup
         }
     }
 
-    /**
-     * The login filters of a chain share their client registrations, so the request for a registration of the second
-     * filter goes through the first one. Its redirect URI must stay the one of the filter it belongs to.
-     */
+    /** The login link of the second filter of a chain goes through the first one, and gets its own redirect URI. */
     @Test
     public void testRedirectUriOfAnotherFilterOnTheChain() throws Exception {
         String second = "oidcSecond";

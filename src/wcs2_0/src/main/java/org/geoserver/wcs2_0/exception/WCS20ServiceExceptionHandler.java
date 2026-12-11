@@ -31,7 +31,9 @@ public class WCS20ServiceExceptionHandler extends OWS20ServiceExceptionHandler {
     public boolean canHandle(Service service, Request request) {
         // WCS 1.0 tests send requests without (valid) version number, but expect WCS 1.0 exceptions...
         // Try to guess the version from the request parameters instead
+        // raw kvp is null when the GET has no parameters, nothing to guess the version from
         if (request.isGet()
+                && request.getRawKvp() != null
                 && "WCS".equalsIgnoreCase(request.getService())
                 && !"GetCapabilities".equalsIgnoreCase(request.getRequest())) {
             // do we have a version mismatch?

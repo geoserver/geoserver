@@ -1214,7 +1214,18 @@ public class GetCoverage {
 
         // === read
         // check limits
-        WCSUtils.checkInputLimits(wcs, cinfo, reader, readGG);
+        // the read replaces the layer overview policy with the requested one, so without one the formats having
+        // an overview policy read parameter use its default, the others get the WCS one through the hints
+        OverviewPolicy readPolicy = request.getOverviewPolicy();
+        if (readPolicy == null) {
+            readPolicy = wcs.getOverviewPolicy();
+            for (GeneralParameterValue param : readParameters) {
+                if (param.getDescriptor().getName().equals(AbstractGridFormat.OVERVIEW_POLICY.getName())) {
+                    readPolicy = AbstractGridFormat.OVERVIEW_POLICY.getDefaultValue();
+                }
+            }
+        }
+        WCSUtils.checkInputLimits(wcs, cinfo, reader, readGG, readPolicy);
         Hints readHints = new Hints();
         if (hints != null) {
             readHints.putAll(hints);

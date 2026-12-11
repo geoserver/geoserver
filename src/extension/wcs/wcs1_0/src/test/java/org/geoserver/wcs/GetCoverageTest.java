@@ -54,6 +54,7 @@ import org.geotools.api.referencing.operation.MathTransform;
 import org.geotools.coverage.grid.GeneralGridEnvelope;
 import org.geotools.coverage.grid.GridCoverage2D;
 import org.geotools.coverage.grid.io.GridCoverage2DReader;
+import org.geotools.coverage.grid.io.OverviewPolicy;
 import org.geotools.coverage.processing.operation.MultiplyConst;
 import org.geotools.gce.geotiff.GeoTiffFormat;
 import org.geotools.gce.geotiff.GeoTiffReader;
@@ -330,6 +331,31 @@ public class GetCoverageTest extends WCSTestSupport {
                     .trim();
             assertTrue(error.matches(".*read too much data.*"));
         } finally {
+            setInputLimit(0);
+        }
+    }
+
+    /** The read limit is estimated on the overview the configured policy picks, not on the native resolution. */
+    @Test
+    public void testInputLimitsOverview() throws Exception {
+        // 3 byte bands: the native 360x360 is about 380KB, the 180x180 overview about 95KB
+        setInputLimit(200);
+        GeoServer gs = getGeoServer();
+        WCSInfo wcs = gs.getService(WCSInfo.class);
+        try {
+            String url = "wcs?sourcecoverage=" + getLayerId(TASMANIA_BM)
+                    + "&request=getcoverage&service=wcs&version=1.0.0&format=image/geotiff"
+                    + "&bbox=146.5,-44.5,148,-43&crs=EPSG:4326&width=120&height=120";
+            assertThat(getAsServletResponse(url).getContentType(), CoreMatchers.startsWith("image/tiff"));
+
+            wcs.setOverviewPolicy(OverviewPolicy.IGNORE);
+            gs.save(wcs);
+            Document dom = getAsDOM(url);
+            String error = xpath.evaluate("/ServiceExceptionReport/ServiceException/text()", dom);
+            assertThat(error, containsString("read too much data"));
+        } finally {
+            wcs.setOverviewPolicy(null);
+            gs.save(wcs);
             setInputLimit(0);
         }
     }

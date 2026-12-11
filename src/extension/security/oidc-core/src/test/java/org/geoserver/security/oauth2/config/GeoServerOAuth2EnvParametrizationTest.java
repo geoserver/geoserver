@@ -221,6 +221,56 @@ public class GeoServerOAuth2EnvParametrizationTest extends GeoServerSystemTestSu
     }
 
     /**
+     * An earlier version saved the redirect URIs as they came out of a Proxy Base URL made of request headers. They are
+     * worked out again for every request: what the data directory holds in them is no placeholder left without a value.
+     */
+    @Test
+    public void testUnresolvedPlaceholdersLeaveOutTheRedirectUris() throws Exception {
+        String template = "${X-Forwarded-Proto}://${X-Forwarded-Host}/geoserver/";
+        GeoServerOAuth2LoginFilterConfig config = placeholderConfig();
+        config.setTokenRolesClaim("roles");
+
+        // as XStream does when it reads config.xml: straight into the fields
+        List<String> redirectUris = new ArrayList<>();
+        for (Field field : GeoServerOAuth2LoginFilterConfig.class.getDeclaredFields()) {
+            if (field.getType() == String.class
+                    && !Modifier.isStatic(field.getModifiers())
+                    && field.getName().endsWith("RedirectUri")) {
+                field.setAccessible(true);
+                field.set(config, template + field.getName());
+                redirectUris.add(field.getName());
+            }
+        }
+        assertThat(
+                redirectUris,
+                Matchers.containsInAnyOrder(
+                        "baseRedirectUri",
+                        "googleRedirectUri",
+                        "gitHubRedirectUri",
+                        "msRedirectUri",
+                        "oidcRedirectUri",
+                        "postLogoutRedirectUri"));
+
+        GeoServerOAuth2LoginFilterConfig resolved = (GeoServerOAuth2LoginFilterConfig) config.clone(true);
+        assertEquals(List.of(), resolved.unresolvedPlaceholders());
+        // and none of them is used as it was saved
+        for (String uri : List.of(
+                resolved.getBaseRedirectUri(),
+                resolved.getGoogleRedirectUri(),
+                resolved.getGitHubRedirectUri(),
+                resolved.getMsRedirectUri(),
+                resolved.getOidcRedirectUri(),
+                resolved.getPostLogoutRedirectUri())) {
+            assertThat(uri, CoreMatchers.not(CoreMatchers.containsString("${")));
+        }
+
+        // the placeholders of the other fields are still told
+        config.setTokenRolesClaim("${OIDC_TEST_NOT_DEFINED}");
+        resolved = (GeoServerOAuth2LoginFilterConfig) config.clone(true);
+        assertEquals(List.of("tokenRolesClaim"), resolved.unresolvedPlaceholders());
+    }
+
+    /**
      * A copy is made through serialization, which drops the transient fields: the marks of the redirect URIs set by
      * hand. None may be lost, whatever is added to the configuration later.
      */

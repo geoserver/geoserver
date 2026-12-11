@@ -7,7 +7,14 @@
       {
         "name": "gis-admin"
       }
-    ]
+    ],
+    "client": {
+      "gs-client": [
+        {
+          "name": "geoserverAdmin"
+        }
+      ]
+    }
   },
   "clients": [
     {
@@ -60,7 +67,12 @@
           "value": "dave",
           "temporary": false
         }
-      ]
+      ],
+      "clientRoles": {
+        "gs-client": [
+          "geoserverAdmin"
+        ]
+      }
     }
   ]
 }

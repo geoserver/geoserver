@@ -14,8 +14,8 @@ if the guard ever stops firing. If you regenerate the realm by exporting from a 
 
 `partner-realm.json` is written by hand, not exported. It is a second issuer for the tests with two filters
 (`KeyCloakMultiFilterIntegrationTest`): its tokens are signed with other keys than those of `gs-realm`. `carol`
-holds the realm role `gis-admin`, and `dave` holds no role. Keycloak refuses to import a realm from a file not named
-`<realm>-realm.json`.
+holds the realm role `gis-admin`, and `dave` holds the client role `geoserverAdmin` of `gs-client`. Keycloak refuses
+to import a realm from a file not named `<realm>-realm.json`.
 
 Create New Realm Export Files
 -----------------------------

@@ -11,6 +11,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import jakarta.servlet.http.HttpSession;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -27,6 +28,7 @@ import org.geoserver.security.GeoServerSecurityFilterChain;
 import org.geoserver.security.GeoServerSecurityManager;
 import org.geoserver.security.RequestFilterChain;
 import org.geoserver.security.config.SecurityManagerConfig;
+import org.geoserver.security.filter.GeoServerLogoutFilter;
 import org.geoserver.security.oauth2.config.GeoServerOAuth2LoginFilterConfig;
 import org.geoserver.security.oauth2.config.OpenIdRoleSource;
 import org.geoserver.security.oauth2.login.GeoServerOAuth2LoginAuthenticationFilter;
@@ -41,6 +43,9 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 
 /**
  * Verifies that two GeoServer OAuth2/OIDC filters of the same chain stay independent of each other.
@@ -54,6 +59,8 @@ import org.springframework.security.core.GrantedAuthority;
  * <ol>
  *   <li>The home page renders <em>one button per active filter</em>, each with a filter-scoped login path of the form
  *       {@code /web/oauth2/authorization/<filterName>__oidc}.
+ *   <li>Each filter builds the authorization request and completes the login of its own registration, with its own
+ *       settings.
  *   <li>A Bearer token is accepted when one of the two filters can validate it, and gets the roles of that filter.
  * </ol>
  */
@@ -74,6 +81,8 @@ public class KeyCloakMultiFilterIntegrationTest extends KeyCloakIntegrationTestS
     private static final String PARTNER_CLIENT_SECRET = "partner-secret";
 
     private static final String BASE_URL = "http://localhost:8080/geoserver/";
+    private static final String AUTHORIZATION_PATH = "web/oauth2/authorization/";
+    private static final String CALLBACK_PATH = "web/login/oauth2/code/";
 
     private static final String ROLE_ADMINISTRATOR = "ROLE_ADMINISTRATOR";
     private static final String ROLE_AUTHENTICATED = "ROLE_AUTHENTICATED";
@@ -123,6 +132,7 @@ public class KeyCloakMultiFilterIntegrationTest extends KeyCloakIntegrationTestS
         GeoServerOAuth2LoginFilterConfig cfg = oidcFilter(FILTER_SECONDARY, PARTNER_REALM, PARTNER_CLIENT_SECRET);
         cfg.setTokenRolesClaim("realm_access.roles");
         cfg.setRoleConverterString("gis-admin=" + ROLE_ADMINISTRATOR);
+        cfg.setOidcResponseMode("query");
         return cfg;
     }
 
@@ -241,15 +251,6 @@ public class KeyCloakMultiFilterIntegrationTest extends KeyCloakIntegrationTestS
      * Clicking the first filter's login button drives Spring to issue a 302 to Keycloak with the filter's own scoped
      * {@code redirect_uri} (not the un-scoped legacy form). This is the end-to-end runtime proof for Part C in a
      * multi-filter setup.
-     *
-     * <p><b>Known limitation:</b> only the first registered filter's authorization endpoint is exercised here. Driving
-     * the auth-init URL of a <em>second</em> simultaneously-active OAuth2 filter in the same
-     * {@code GeoServerSecurityFilterChainProxy} surfaces a Spring HttpSecurity isolation issue — the first filter's
-     * chain processes the request first, fails to find the foreign scoped registration in its own
-     * {@code ClientRegistrationRepository}, and the request never reaches the second filter's chain. That's a separate
-     * architectural fix (Part D) outside the scope of this branch — captured in the wiki delta + a follow-up JIRA.
-     * Button rendering (Part B) and config persistence (Part C) verified above are independent of this limitation and
-     * work correctly with N filters.
      */
     @Test
     public void testFirstFilterAuthRequestUsesItsOwnScopedRedirectUri() throws Exception {
@@ -326,6 +327,61 @@ public class KeyCloakMultiFilterIntegrationTest extends KeyCloakIntegrationTestS
     }
 
     @Test
+    public void loginThroughFirstFilter() throws Exception {
+        Authentication admin = loginThrough(FILTER_PRIMARY, "admin", "admin");
+
+        assertEquals("admin@example.com", admin.getName());
+        assertRoles(admin, ROLE_ADMINISTRATOR, ROLE_AUTHENTICATED);
+    }
+
+    @Test
+    public void loginThroughSecondFilter() throws Exception {
+        Authentication carol = loginThrough(FILTER_SECONDARY, "carol", "carol");
+
+        assertEquals("carol@example.com", carol.getName());
+        assertRoles(carol, ROLE_ADMINISTRATOR, ROLE_AUTHENTICATED);
+    }
+
+    @Test
+    public void loginUsesRoleMappingOfItsFilter() throws Exception {
+        Authentication dave = loginThrough(FILTER_SECONDARY, "dave", "dave");
+
+        assertEquals("dave@example.com", dave.getName());
+        assertRoles(dave, ROLE_AUTHENTICATED);
+    }
+
+    // a callback is valid on the address of its own filter only
+    @Test
+    public void callbackOnAddressOfOtherFilter() throws Exception {
+        PendingLogin login = authenticateAtKeycloak(FILTER_SECONDARY, "dave", "dave");
+
+        Authentication dave = completeLogin(login, CALLBACK_PATH + scopedRegId(FILTER_PRIMARY));
+
+        assertNull(dave);
+    }
+
+    // only the second filter sets a response mode
+    @Test
+    public void authRequestUsesSettingsOfItsFilter() throws Exception {
+        String primaryRedirect = authorizationRedirect(FILTER_PRIMARY);
+        String secondaryRedirect = authorizationRedirect(FILTER_SECONDARY);
+
+        assertTrue(primaryRedirect, primaryRedirect.startsWith(endpoint(GS_REALM, "auth")));
+        assertNull(queryParam(primaryRedirect, "response_mode"));
+        assertTrue(secondaryRedirect, secondaryRedirect.startsWith(endpoint(PARTNER_REALM, "auth")));
+        assertEquals("query", queryParam(secondaryRedirect, "response_mode"));
+    }
+
+    @Test
+    public void logoutGoesToLoginProvider() throws Exception {
+        String primaryLogout = logout(loginThrough(FILTER_PRIMARY, "admin", "admin"));
+        String secondaryLogout = logout(loginThrough(FILTER_SECONDARY, "carol", "carol"));
+
+        assertTrue(primaryLogout, primaryLogout.startsWith(endpoint(GS_REALM, "logout")));
+        assertTrue(secondaryLogout, secondaryLogout.startsWith(endpoint(PARTNER_REALM, "logout")));
+    }
+
+    @Test
     public void bearerTokenOfFirstProvider() throws Exception {
         String token = accessToken(GS_REALM, oidcClient, oidcClientSecret, "admin", "admin");
 
@@ -359,6 +415,68 @@ public class KeyCloakMultiFilterIntegrationTest extends KeyCloakIntegrationTestS
         assertNull(authentication.get());
     }
 
+    /** A login waiting for its callback: the session where it started, and the callback address sent by Keycloak. */
+    private record PendingLogin(HttpSession session, URI callback) {}
+
+    /** Logs in through the login button of a filter, following the redirects as a browser does. */
+    private Authentication loginThrough(String filterName, String user, String password) throws Exception {
+        PendingLogin login = authenticateAtKeycloak(filterName, user, password);
+        return completeLogin(login, CALLBACK_PATH + scopedRegId(filterName));
+    }
+
+    private PendingLogin authenticateAtKeycloak(String filterName, String user, String password) throws Exception {
+        MockHttpServletRequest click = createRequest(AUTHORIZATION_PATH + scopedRegId(filterName), true);
+        String keycloakLoginUrl = redirectOf(click);
+        WebRequests.WebResponse loginForm = WebRequests.webRequestGET(keycloakLoginUrl);
+        assertEquals(200, loginForm.statusCode);
+
+        WebRequests.WebResponse submitted = executeKeycloakResponseSubmitUserPassword(loginForm, user, password);
+        assertEquals(302, submitted.statusCode);
+        URI callback = new URI(submitted.headers.get("Location").get(0));
+        assertTrue(callback.toString(), callback.getPath().endsWith(CALLBACK_PATH + scopedRegId(filterName)));
+        return new PendingLogin(click.getSession(), callback);
+    }
+
+    /** Sends the callback of a login to GeoServer, on the given path, and returns the authentication of the session. */
+    private Authentication completeLogin(PendingLogin login, String callbackPath) throws Exception {
+        MockHttpServletRequest callback = createRequest(callbackPath);
+        callback.setSession(login.session());
+        callback.setQueryString(login.callback().getRawQuery());
+        for (NameValuePair parameter : queryParams(login.callback().toString())) {
+            callback.setParameter(parameter.getName(), parameter.getValue());
+        }
+        executeOnSecurityFilters(callback);
+        return authenticationIn(login.session());
+    }
+
+    private Authentication authenticationIn(HttpSession session) {
+        String contextKey = HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY;
+        SecurityContext context = (SecurityContext) session.getAttribute(contextKey);
+        return context == null ? null : context.getAuthentication();
+    }
+
+    /** The address of the identity provider where the login button of a filter sends the browser. */
+    private String authorizationRedirect(String filterName) throws Exception {
+        return redirectOf(createRequest(AUTHORIZATION_PATH + scopedRegId(filterName), true));
+    }
+
+    private String redirectOf(MockHttpServletRequest request) throws Exception {
+        MockHttpServletResponse response = executeOnSecurityFilters(request);
+        assertEquals(302, response.getStatus());
+        return response.getHeader("Location");
+    }
+
+    /** Logs out as the GeoServer logout filter does, and returns the address where it sends the browser. */
+    private String logout(Authentication authentication) throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+        String logoutFilterName = GeoServerSecurityFilterChain.FORM_LOGOUT_FILTER;
+        GeoServerLogoutFilter logoutFilter =
+                (GeoServerLogoutFilter) getSecurityManager().loadFilter(logoutFilterName);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        logoutFilter.doLogout(createRequest("logout"), response);
+        return response.getRedirectedUrl();
+    }
+
     private String accessToken(String realm, String clientId, String clientSecret, String user, String password)
             throws Exception {
         JSONObject tokens = getTokenFromKeycloak(realm, clientId, clientSecret, user, password);
@@ -387,5 +505,17 @@ public class KeyCloakMultiFilterIntegrationTest extends KeyCloakIntegrationTestS
                 .filter(authority -> !authority.startsWith("FACTOR_"))
                 .collect(Collectors.toCollection(TreeSet::new));
         assertEquals(new TreeSet<>(Arrays.asList(expected)), roles);
+    }
+
+    private String queryParam(String url, String name) throws Exception {
+        return queryParams(url).stream()
+                .filter(parameter -> name.equals(parameter.getName()))
+                .map(NameValuePair::getValue)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private List<NameValuePair> queryParams(String url) throws Exception {
+        return new URIBuilder(new URI(url), StandardCharsets.UTF_8).getQueryParams();
     }
 }

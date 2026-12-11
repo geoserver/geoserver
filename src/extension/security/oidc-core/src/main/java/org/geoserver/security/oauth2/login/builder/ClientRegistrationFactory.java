@@ -20,7 +20,6 @@ import java.util.ArrayList;
 import java.util.List;
 import org.geoserver.security.oauth2.config.GeoServerOAuth2LoginFilterConfig;
 import org.geoserver.security.oauth2.login.MicrosoftEntraTenant;
-import org.geoserver.security.oauth2.login.OAuth2ClientRegistrationRegistry;
 import org.geoserver.security.oauth2.login.OAuth2LoginCustomizers.ClientRegistrationCustomizer;
 import org.geoserver.security.oauth2.login.ScopeUtils;
 import org.springframework.context.ApplicationEventPublisher;
@@ -32,8 +31,8 @@ import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 
 /**
  * Assembles the per-filter list of Spring {@link ClientRegistration}s from a {@link GeoServerOAuth2LoginFilterConfig},
- * publishes per-provider button enable/disable events to the application event bus, and returns either the shared
- * registry-backed repository (when one is wired) or a private fallback repository.
+ * publishes per-provider button enable/disable events to the application event bus, and returns the repository of the
+ * registrations of that filter.
  *
  * <p>Extracted from {@code GeoServerOAuth2LoginAuthenticationFilterBuilder} to keep that class focused on filter
  * assembly. Stateless except for the optional {@link ClientRegistrationCustomizer} applied to each built registration.
@@ -50,16 +49,13 @@ public class ClientRegistrationFactory {
     }
 
     /**
-     * Builds the per-filter {@link ClientRegistration}s and publishes the button enablement events. When
-     * {@code sharedRegistry} is non-null the registrations are atomically published into it (and that same registry is
-     * returned, so every OAuth2 filter shares one repository — Spring Security 7's redirect-resolver throws on unknown
-     * registration IDs, which means cross-filter URL routing requires a shared repository). When null, a private
-     * {@link InMemoryClientRegistrationRepository} is returned (legacy / minimal-test fallback).
+     * Builds the {@link ClientRegistration}s of the filter and publishes the button enablement events.
+     *
+     * <p>The returned repository holds the registrations of this filter only. Spring's filters build the authorization
+     * request and complete the login of any registration found in their repository: with a shared one, the first OIDC
+     * filter of a chain would handle the logins of the others, with its own settings.
      */
-    public ClientRegistrationRepository build(
-            ApplicationEventPublisher eventPublisher,
-            OAuth2ClientRegistrationRegistry sharedRegistry,
-            Object eventSource) {
+    public ClientRegistrationRepository build(ApplicationEventPublisher eventPublisher, Object eventSource) {
         String filterName = config.getName();
         List<ClientRegistration> registrations = new ArrayList<>();
 
@@ -96,10 +92,6 @@ public class ClientRegistrationFactory {
                     disableButtonEvent(eventSource, REG_ID_OIDC, scopedRegId(filterName, REG_ID_OIDC)));
         }
 
-        if (sharedRegistry != null) {
-            sharedRegistry.replaceFilterRegistrations(filterName, registrations);
-            return sharedRegistry;
-        }
         return new InMemoryClientRegistrationRepository(registrations);
     }
 

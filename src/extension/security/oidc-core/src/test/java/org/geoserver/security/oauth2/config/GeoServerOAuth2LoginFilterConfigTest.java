@@ -146,11 +146,6 @@ public class GeoServerOAuth2LoginFilterConfigTest {
         assertEquals(config.getOidcRedirectUri(), config.getRedirectUri("oidc"));
         assertNull(config.getRedirectUri("myFilter__unknown"));
         assertNull(config.getRedirectUri(null));
-
-        // the registration of another filter, whose requests can come through this one
-        assertEquals("http://example/gs/web/login/oauth2/code/other__oidc", config.getRedirectUri("other__oidc"));
-        assertEquals("http://example/gs/web/login/oauth2/code/other__google", config.getRedirectUri("other__google"));
-        assertNull(config.getRedirectUri("other__unknown"));
     }
 
     /**

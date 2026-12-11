@@ -480,7 +480,7 @@ public class GeoServerOAuth2LoginFilterConfig extends PreAuthenticatedUserNameFi
     }
 
     /**
-     * @param registrationId the id of a client registration, scoped by filter name or not
+     * @param registrationId the id of a client registration of this filter, scoped by filter name or not
      * @return the redirect URI of that registration, as it resolves now, or {@code null} for an id of no known provider
      */
     public String getRedirectUri(String registrationId) {
@@ -494,13 +494,7 @@ public class GeoServerOAuth2LoginFilterConfig extends PreAuthenticatedUserNameFi
         } else if (OAuth2ClientRegistrationId.isRegIdOfType(registrationId, REG_ID_OIDC)) {
             redirectUri = getOidcRedirectUri();
         }
-        String filterName = OAuth2ClientRegistrationId.filterNameOf(registrationId);
-        if (redirectUri == null || filterName == null || filterName.equals(getName())) {
-            return redirectUri;
-        }
-        // The login filters of a chain share their client registrations, so the request for a registration of
-        // another filter can come through this one: same public URL, but with the id of that registration.
-        return baseRedirectUriNormalized() + OIDC_INCOMING_CODE_ENDPOINT + registrationId;
+        return redirectUri;
     }
 
     /** @return the redirectUri, dynamically computed unless explicitly set via {@link #setOidcRedirectUri} */

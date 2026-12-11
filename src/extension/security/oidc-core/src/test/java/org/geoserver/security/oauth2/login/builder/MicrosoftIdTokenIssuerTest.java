@@ -97,7 +97,7 @@ public class MicrosoftIdTokenIssuerTest {
 
     private ClientRegistration microsoftRegistration(String pTenantId) {
         GeoServerOAuth2LoginFilterConfig config = configFor(pTenantId);
-        ClientRegistrationRepository repo = new ClientRegistrationFactory(config, null).build(event -> {}, null, this);
+        ClientRegistrationRepository repo = new ClientRegistrationFactory(config, null).build(event -> {}, this);
         ClientRegistration reg = repo.findByRegistrationId(scopedRegId(config.getName(), REG_ID_MICROSOFT));
         assertNotNull("Microsoft registration should have been built", reg);
         return reg;

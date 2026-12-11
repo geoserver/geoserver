@@ -93,16 +93,6 @@ public class GeoServerOAuth2LoginAuthenticationFilterBuilder implements OAuth2Cl
     private ApplicationEventPublisher eventPublisher;
     private GeoServerOidcIdTokenDecoderFactory tokenDecoderFactory;
 
-    /**
-     * Application-wide registry of every active OAuth2 filter's
-     * {@link org.springframework.security.oauth2.client.registration.ClientRegistration}s. Injected by
-     * {@link GeoServerOAuth2LoginAuthenticationProvider} so that all OAuth2 filters share the same repository — this is
-     * what lets Spring's {@code OAuth2AuthorizationRequestRedirectFilter} inside one filter's sub-chain resolve the
-     * scoped registration ID owned by another filter, avoiding the {@code InvalidClientRegistrationIdException} → HTTP
-     * 500 cascade that bit the legacy per-filter-private repository design under Spring Security 7.
-     */
-    private OAuth2ClientRegistrationRegistry clientRegistrationRegistry;
-
     private ClientRegistrationRepository clientRegistrationRepository;
     private OAuth2UserService<OAuth2UserRequest, OAuth2User> oauth2UserService;
     private OAuth2UserService<OidcUserRequest, OidcUser> oidcUserService;
@@ -135,6 +125,7 @@ public class GeoServerOAuth2LoginAuthenticationFilterBuilder implements OAuth2Cl
         GeoServerOAuth2LoginAuthenticationFilter filter = new GeoServerOAuth2LoginAuthenticationFilter();
 
         if (0 < configuration.getActiveProviderCount()) {
+            filter.setClientRegistrations(getClientRegistrationRepository());
             filter.setLogoutSuccessHandler(getLogoutSuccessHandler());
             filter.setNestedFilters(createNestedFilters());
         }
@@ -248,7 +239,7 @@ public class GeoServerOAuth2LoginAuthenticationFilterBuilder implements OAuth2Cl
     public ClientRegistrationRepository getClientRegistrationRepository() {
         if (clientRegistrationRepository == null) {
             clientRegistrationRepository = new ClientRegistrationFactory(configuration, clientRegistrationCustomizer)
-                    .build(eventPublisher, clientRegistrationRegistry, this);
+                    .build(eventPublisher, this);
         }
         return clientRegistrationRepository;
     }
@@ -370,17 +361,6 @@ public class GeoServerOAuth2LoginAuthenticationFilterBuilder implements OAuth2Cl
     /** @param pSecurityManager the securityManager to set */
     public void setSecurityManager(GeoServerSecurityManager pSecurityManager) {
         securityManager = pSecurityManager;
-    }
-
-    /**
-     * Inject the application-wide {@link OAuth2ClientRegistrationRegistry}. When set, the builder publishes this
-     * filter's registrations into the shared registry and returns it from {@link #getClientRegistrationRepository()} so
-     * that Spring's redirect / login filters in every OAuth2 filter's sub-chain can resolve scoped registration IDs
-     * owned by sibling filters. Required for multi-filter deployments; when {@code null}, the builder falls back to the
-     * legacy private per-filter repository.
-     */
-    public void setClientRegistrationRegistry(OAuth2ClientRegistrationRegistry pRegistry) {
-        clientRegistrationRegistry = pRegistry;
     }
 
     /** @param pEventPublisher the eventPublisher to set */

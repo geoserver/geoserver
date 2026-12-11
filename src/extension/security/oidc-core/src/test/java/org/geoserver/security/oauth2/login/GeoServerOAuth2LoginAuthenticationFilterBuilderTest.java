@@ -44,6 +44,9 @@ import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.stubbing.Answer;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationManagerResolver;
 import org.springframework.security.config.Customizer;
@@ -504,6 +507,34 @@ public class GeoServerOAuth2LoginAuthenticationFilterBuilderTest {
         assertNotNull(lOidcEvent);
         assertTrue(lOidcEvent.isEnable());
         assertEquals(lScopedOidc, lOidcEvent.getScopedRegistrationId());
+    }
+
+    // Spring's login filter matches the callbacks of all registrations, also those of the other OIDC filters
+    @Test
+    public void testCompletesOwnLoginsOnly() throws Exception {
+        assignDependencies();
+        ClientRegistrationRepository lRepo = mock(ClientRegistrationRepository.class);
+        OAuth2AuthorizedClientService lService = mock(OAuth2AuthorizedClientService.class);
+        Filter lLoginFilter = new OAuth2LoginAuthenticationFilter(lRepo, lService, "/web/login/oauth2/code/*");
+        List<Filter> lFilters = List.of(lLoginFilter);
+        when(mockHttp.build()).thenReturn(new DefaultSecurityFilterChain(mock(RequestMatcher.class), lFilters));
+        configuration.setName("first");
+        configuration.setGoogleEnabled(true);
+        configuration.setGoogleClientId("myClientId");
+        configuration.setGoogleClientSecret("myClientSecret");
+
+        GeoServerOAuth2LoginAuthenticationFilter lFilter = sut.build();
+
+        assertFalse(continuesTheChain(lFilter, "/web/login/oauth2/code/first__google"));
+        assertTrue(continuesTheChain(lFilter, "/web/login/oauth2/code/second__google"));
+    }
+
+    private static boolean continuesTheChain(Filter pFilter, String pPath) throws Exception {
+        MockHttpServletRequest lRequest = new MockHttpServletRequest("GET", "/geoserver" + pPath);
+        lRequest.setContextPath("/geoserver");
+        MockFilterChain lChain = new MockFilterChain();
+        pFilter.doFilter(lRequest, new MockHttpServletResponse(), lChain);
+        return lChain.getRequest() != null;
     }
 
     private static Filter createBearerFilter() {

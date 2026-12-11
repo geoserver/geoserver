@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.stream.IntStream;
+import org.eclipse.imagen.ImageLayout;
 import org.eclipse.imagen.Interpolation;
 import org.eclipse.imagen.RenderedOp;
 import org.eclipse.imagen.operator.ConstantDescriptor;
@@ -485,6 +487,22 @@ public class WCSUtils {
     public static void checkInputLimits(
             WCSInfo info, CoverageInfo meta, GridCoverage2DReader reader, GridGeometry2D gridGeometry)
             throws WcsException {
+        checkInputLimits(info, meta, reader, gridGeometry, info.getOverviewPolicy());
+    }
+
+    /**
+     * Same as {@link #checkInputLimits(WCSInfo, CoverageInfo, GridCoverage2DReader, GridGeometry2D)}, estimating the
+     * read on the overview that the given policy picks for the resolution of the target grid geometry.
+     *
+     * @throws WcsException if the coverage size exceeds the configured limits
+     */
+    public static void checkInputLimits(
+            WCSInfo info,
+            CoverageInfo meta,
+            GridCoverage2DReader reader,
+            GridGeometry2D gridGeometry,
+            OverviewPolicy policy)
+            throws WcsException {
         // do we have to check a limit at all?
         long limit = info.getMaxInputMemory() * 1024;
         if (limit <= 0) {
@@ -501,54 +519,36 @@ public class WCSUtils {
             if (!CRS.equalsIgnoreMetadata(requestCRS, nativeCRS)) {
                 requestedEnvelope = CRS.transform(requestedEnvelope, nativeCRS);
             }
+            // the target grid covers the whole request, so its scale is computed before intersecting
+            MathTransform crsToGrid = meta.getGrid().getGridToCRS().inverse();
+            GeneralBounds fullRequestGrid = CRS.transform(crsToGrid, requestedEnvelope);
             // intersect with the native envelope, we cannot read outside of it
             requestedEnvelope.intersect(reader.getOriginalEnvelope());
 
             // check if we are still reading anything
             if (!requestedEnvelope.isEmpty()) {
-                MathTransform crsToGrid = meta.getGrid().getGridToCRS().inverse();
                 GeneralBounds requestedGrid = CRS.transform(crsToGrid, requestedEnvelope);
-                double[] spans = new double[requestedGrid.getDimension()];
-                double[] resolutions = new double[requestedGrid.getDimension()];
-                for (int i = 0; i < spans.length; i++) {
-                    spans[i] = requestedGrid.getSpan(i);
-                    resolutions[i] = requestedEnvelope.getSpan(i) / spans[i];
-                }
 
-                // adjust the spans based on the overview policy
-                OverviewPolicy policy = info.getOverviewPolicy();
-                double[] readResoutions = reader.getReadingResolutions(policy, resolutions);
-                double[] baseResolutions = reader.getReadingResolutions(OverviewPolicy.IGNORE, resolutions);
-                for (int i = 0; i < spans.length; i++) {
-                    spans[i] *= readResoutions[i] / baseResolutions[i];
+                // the reader picks the overview from the target resolution, native pixels per target pixel
+                // times the native resolution (grid axes and reader resolutions are both in x, y order)
+                GridEnvelope targetGrid = gridGeometry.getGridRange();
+                double[] nativeResolutions = reader.getResolutionLevels()[0];
+                double[] targetResolutions = new double[nativeResolutions.length];
+                for (int i = 0; i < targetResolutions.length; i++) {
+                    targetResolutions[i] = nativeResolutions[i] * fullRequestGrid.getSpan(i) / targetGrid.getSpan(i);
                 }
+                // the reader does not honor IGNORE here, it only does when actually reading
+                double[] readResolutions = policy == OverviewPolicy.IGNORE
+                        ? nativeResolutions
+                        : reader.getReadingResolutions(policy, targetResolutions);
 
-                // compute how many pixels we're going to read
+                // compute how many pixels we're going to read from the chosen overview
                 long pixels = 1;
-                for (int i = 0; i < requestedGrid.getDimension(); i++) {
-                    pixels *= Math.ceil(requestedGrid.getSpan(i));
+                for (int i = 0; i < readResolutions.length; i++) {
+                    pixels *= Math.ceil(requestedGrid.getSpan(i) * nativeResolutions[i] / readResolutions[i]);
                 }
 
-                // compute the size of a pixel using the coverage metadata (the reader won't give
-                // us any information about the bands)
-                long pixelSize = 0;
-                if (meta.getDimensions() != null) {
-                    for (CoverageDimensionInfo dimension : meta.getDimensions()) {
-                        int size = guessSizeFromRange(dimension.getRange());
-                        if (size == 0) {
-                            LOGGER.log(
-                                    Level.INFO,
-                                    "Failed to guess the size of dimension "
-                                            + dimension.getName()
-                                            + ", skipping the pre-read check");
-                            pixelSize = -1;
-                            break;
-                        }
-                        pixelSize += size;
-                    }
-                }
-
-                actual = pixels * pixelSize / 8;
+                actual = pixels * getPixelSize(meta, reader) / 8;
             }
         } catch (Throwable t) {
             throw new WcsException("An error occurred while checking serving limits", t);
@@ -573,6 +573,38 @@ public class WCSUtils {
                     + "to be read is "
                     + formatBytes(actual));
         }
+    }
+
+    /**
+     * Returns the bits per pixel, from the reader sample model when available, otherwise guessed from the configured
+     * band ranges. A negative value means the size could not be guessed.
+     */
+    private static long getPixelSize(CoverageInfo meta, GridCoverage2DReader reader) {
+        // the sample model gives the actual sample sizes without reading data, band ranges are often unbounded
+        SampleModel sampleModel = null;
+        try {
+            ImageLayout layout = reader.getImageLayout();
+            if (layout != null) sampleModel = layout.getSampleModel(null);
+        } catch (Exception e) {
+            LOGGER.log(Level.FINE, "Image layout not available, guessing the pixel size from the band ranges", e);
+        }
+        if (sampleModel != null)
+            return IntStream.of(sampleModel.getSampleSize()).sum();
+        if (meta.getDimensions() == null) return 0;
+
+        long pixelSize = 0;
+        for (CoverageDimensionInfo dimension : meta.getDimensions()) {
+            int size = guessSizeFromRange(dimension.getRange());
+            if (size == 0) {
+                LOGGER.log(
+                        Level.INFO,
+                        "Failed to guess the size of dimension " + dimension.getName()
+                                + ", skipping the pre-read check");
+                return -1;
+            }
+            pixelSize += size;
+        }
+        return pixelSize;
     }
 
     /** Guesses the size of the sample able to contain the range fully */

@@ -1214,7 +1214,9 @@ public class GetCoverage {
 
         // === read
         // check limits
-        WCSUtils.checkInputLimits(wcs, cinfo, reader, readGG);
+        OverviewPolicy readPolicy =
+                request.getOverviewPolicy() != null ? request.getOverviewPolicy() : wcs.getOverviewPolicy();
+        WCSUtils.checkInputLimits(wcs, cinfo, reader, readGG, readPolicy);
         Hints readHints = new Hints();
         if (hints != null) {
             readHints.putAll(hints);

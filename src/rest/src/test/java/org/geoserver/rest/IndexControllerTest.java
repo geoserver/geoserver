@@ -49,13 +49,10 @@ public class IndexControllerTest extends GeoServerSystemTestSupport {
     }
 
     @Test
-    public void testIndexWithoutExtensionAdministrator() throws Exception {
-        doTestIndex("admin", "geoserver", "/rest/index");
-    }
-
-    @Test
-    public void testIndexWithExtensionAdministrator() throws Exception {
-        doTestIndex("admin", "geoserver", "/rest/index.html");
+    public void testIndexAliasRemoved() throws Exception {
+        setRequestAuth("admin", "geoserver");
+        assertEquals(404, getAsServletResponse("/rest/index").getStatus());
+        assertEquals(404, getAsServletResponse("/rest/index.html").getStatus());
     }
 
     @Test
@@ -66,16 +63,6 @@ public class IndexControllerTest extends GeoServerSystemTestSupport {
     @Test
     public void testRootWithExtensionAnonymous() throws Exception {
         doTestIndex(null, null, "/rest.html");
-    }
-
-    @Test
-    public void testIndexWithoutExtensionAnonymous() throws Exception {
-        doTestIndex(null, null, "/rest/index");
-    }
-
-    @Test
-    public void testIndexWithExtensionAnonymous() throws Exception {
-        doTestIndex(null, null, "/rest/index.html");
     }
 
     private void doTestIndex(String username, String password, String path) throws Exception {

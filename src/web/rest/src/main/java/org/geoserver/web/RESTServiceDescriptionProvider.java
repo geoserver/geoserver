@@ -11,11 +11,15 @@ import org.apache.wicket.Localizer;
 import org.apache.wicket.model.Model;
 import org.geoserver.catalog.PublishedInfo;
 import org.geoserver.catalog.WorkspaceInfo;
+import org.geoserver.platform.GeoServerExtensions;
+import org.geoserver.security.RESTfulDefinitionSource;
 import org.geotools.api.util.InternationalString;
 import org.geotools.text.Text;
 import org.geotools.util.Version;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
-/** Describe REST services, which requires admin access to be listed in the user interface. */
+/** Describe REST services, for users allowed by {@code rest.properties}. */
 public class RESTServiceDescriptionProvider extends org.geoserver.web.ServiceDescriptionProvider {
 
     /** Service type to cross-link between service description and service link description. */
@@ -43,12 +47,16 @@ public class RESTServiceDescriptionProvider extends org.geoserver.web.ServiceDes
         InternationalString description =
                 Text.text(localizer.getString("RESTServiceDescriptionProvider.description", null));
 
+        String path = workspaceInfo != null ? "/rest/workspaces/" + workspaceInfo.getName() : "/rest";
+        Authentication user = SecurityContextHolder.getContext().getAuthentication();
+        boolean admin = !GeoServerExtensions.bean(RESTfulDefinitionSource.class).isAllowed(user, path, "GET");
+
         ServiceDescription restDescription = new ServiceDescription(
                 SERVICE_TYPE,
                 title,
                 description,
                 true,
-                true,
+                admin,
                 workspaceInfo != null ? workspaceInfo.getName() : null,
                 layerInfo != null ? layerInfo.getName() : null);
 

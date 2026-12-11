@@ -16,6 +16,7 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import org.geoserver.config.GeoServer;
@@ -55,6 +56,15 @@ public class GeoServerOAuth2LoginFilterConfig extends PreAuthenticatedUserNameFi
     public static final String OIDC_INCOMING_CODE_ENDPOINT = "web/login/oauth2/code/";
 
     private static final Logger LOGGER = Logging.getLogger(GeoServerOAuth2LoginFilterConfig.class);
+
+    /** The fields GeoServer works out from its public URL, whatever was saved in them */
+    private static final Set<String> COMPUTED_FIELDS = Set.of(
+            "baseRedirectUri",
+            "googleRedirectUri",
+            "gitHubRedirectUri",
+            "msRedirectUri",
+            "oidcRedirectUri",
+            "postLogoutRedirectUri");
 
     /**
      * What {@link #isPublicUrl(String)} accepts: scheme, host (a name, an IPv4 address or an IPv6 address in brackets),
@@ -1112,11 +1122,18 @@ public class GeoServerOAuth2LoginFilterConfig extends PreAuthenticatedUserNameFi
      * these are the placeholders nothing gave a value to: the variable is not defined where GeoServer runs, or
      * environment parametrization is not active. The filter would use them as they are written.
      *
+     * <p>The redirect URIs are left out. GeoServer works them out for every request, and what a data directory holds in
+     * them is not used: an earlier version may have saved a Proxy Base URL made of request headers there, which is not
+     * a placeholder for the administrator to define.
+     *
      * @return the names of the fields, empty when there is none
      */
     public List<String> unresolvedPlaceholders() {
         List<String> names = new ArrayList<>();
         for (Field field : textFields()) {
+            if (COMPUTED_FIELDS.contains(field.getName())) {
+                continue;
+            }
             try {
                 String value = (String) field.get(this);
                 if (value != null && value.contains("${")) {

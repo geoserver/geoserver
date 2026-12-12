@@ -1829,14 +1829,17 @@ public class GeoServerSecurityManager implements ApplicationContextAware, Applic
     }
 
     /**
-     * Loads an authentication provider config from a named configuration.
+     * Loads an authentication provider config from a named configuration, as it is stored.
      * <code>null</a> if not found
+     *
+     * <p>This is for the migrations, which save what they load: the environment placeholders of the configuration are
+     * left as they are, so that they are not replaced by their values in the data directory.
      *
      * @param name The name of the authentication provider service configuration.
      * @param migrationHelper Optional helper used for migration purposes
      */
     public SecurityFilterConfig loadFilterConfig(String name, MigrationHelper migrationHelper) throws IOException {
-        return filterHelper.loadConfig(name, migrationHelper, true);
+        return filterHelper.loadConfig(name, migrationHelper, false);
     }
 
     /**
@@ -2849,7 +2852,8 @@ public class GeoServerSecurityManager implements ApplicationContextAware, Applic
         // the alias should be used instead, this was bug fixed during GSIP 82
         if (!migratedFrom21) {
             for (String fName : listFilters()) {
-                SecurityFilterConfig fConfig = loadFilterConfig(fName, true);
+                // as stored: saving a copy with the environment placeholders resolved would replace them
+                SecurityFilterConfig fConfig = loadFilterConfig(fName, false);
                 if (fConfig != null) saveFilter(fConfig);
             }
         }
@@ -3420,8 +3424,10 @@ public class GeoServerSecurityManager implements ApplicationContextAware, Applic
             configClasses.addAll(prov.getFieldsForEncryption().keySet());
         }
 
+        // The configurations are loaded as they are stored and saved again: with the environment placeholders
+        // resolved, the values would take their place in the data directory.
         for (String name : listPasswordValidators()) {
-            PasswordPolicyConfig config = passwordValidatorHelper.loadConfig(name, true);
+            PasswordPolicyConfig config = passwordValidatorHelper.loadConfig(name, false);
             for (Class<?> classWithEncryption : configClasses) {
                 if (config.getClass().isAssignableFrom(classWithEncryption)) {
                     passwordValidatorHelper.saveConfig(config);
@@ -3430,7 +3436,7 @@ public class GeoServerSecurityManager implements ApplicationContextAware, Applic
             }
         }
         for (String name : listRoleServices()) {
-            SecurityNamedServiceConfig config = roleServiceHelper.loadConfig(name, true);
+            SecurityNamedServiceConfig config = roleServiceHelper.loadConfig(name, false);
             for (Class<?> classWithEncryption : configClasses) {
                 if (config.getClass().isAssignableFrom(classWithEncryption)) {
                     roleServiceHelper.saveConfig(config);
@@ -3439,7 +3445,7 @@ public class GeoServerSecurityManager implements ApplicationContextAware, Applic
             }
         }
         for (String name : listUserGroupServices()) {
-            SecurityNamedServiceConfig config = userGroupServiceHelper.loadConfig(name, true);
+            SecurityNamedServiceConfig config = userGroupServiceHelper.loadConfig(name, false);
             for (Class<?> classWithEncryption : configClasses) {
                 if (config.getClass().isAssignableFrom(classWithEncryption)) {
                     userGroupServiceHelper.saveConfig(config);
@@ -3449,7 +3455,7 @@ public class GeoServerSecurityManager implements ApplicationContextAware, Applic
         }
 
         for (String name : listAuthenticationProviders()) {
-            SecurityNamedServiceConfig config = authProviderHelper.loadConfig(name, true);
+            SecurityNamedServiceConfig config = authProviderHelper.loadConfig(name, false);
             for (Class<?> classWithEncryption : configClasses) {
                 if (config.getClass().isAssignableFrom(classWithEncryption)) {
                     authProviderHelper.saveConfig(config);
@@ -3459,7 +3465,7 @@ public class GeoServerSecurityManager implements ApplicationContextAware, Applic
         }
 
         for (String name : listFilters()) {
-            SecurityNamedServiceConfig config = filterHelper.loadConfig(name, true);
+            SecurityNamedServiceConfig config = filterHelper.loadConfig(name, false);
             for (Class<?> classWithEncryption : configClasses) {
                 if (config.getClass().isAssignableFrom(classWithEncryption)) {
                     filterHelper.saveConfig(config);

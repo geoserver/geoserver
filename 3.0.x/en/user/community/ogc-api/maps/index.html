@@ -30595,7 +30595,9 @@ as PNG, an opaque one as JPEG, which compresses it better. Give one of the two a
 <li><code>width</code> and <code>height</code>, or <code>scale-denominator</code>, to size the image. If you leave out the width or the height,
   GeoServer computes it, see <a href="#map-size-and-shape">Map size and shape</a> below.</li>
 <li><code>mm-per-pixel</code>, the size of a pixel on the display, 0.28 mm when not given.</li>
-<li><code>datetime</code>, to select a time in a layer with a time dimension.</li>
+<li><code>datetime</code>, to select a time in a layer with a time dimension. When neither <code>datetime</code> nor an elevation
+  <code>subset</code> is given, the map draws the layer default time and elevation, as WMS does. Use <code>datetime=../..</code>
+  to draw all times.</li>
 <li><code>crs</code>, the CRS of the delivered map. Both the extended <code>http://www.opengis.net/def/crs/EPSG/0/4326</code> form and the SafeCURIE <code>[EPSG:4326]</code> form are
   accepted; these forms follow the axis order declared by the CRS authority, while a plain <code>EPSG:4326</code> is always
   longitude/latitude. The same holds for <code>bbox-crs</code>, <code>subset-crs</code> and <code>center-crs</code>.</li>

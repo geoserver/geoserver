@@ -9,6 +9,7 @@ import static org.geoserver.security.impl.DefaultFileAccessManager.GEOSERVER_DAT
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.startsWith;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -33,6 +34,7 @@ import javax.servlet.Filter;
 import org.geoserver.catalog.Catalog;
 import org.geoserver.catalog.DataStoreInfo;
 import org.geoserver.catalog.NamespaceInfo;
+import org.geoserver.catalog.ResourcePool;
 import org.geoserver.catalog.WorkspaceInfo;
 import org.geoserver.catalog.impl.NamespaceInfoImpl;
 import org.geoserver.catalog.impl.WorkspaceInfoImpl;
@@ -42,6 +44,13 @@ import org.geoserver.platform.GeoServerResourceLoader;
 import org.geoserver.platform.resource.Resource;
 import org.geoserver.security.FileAccessManager;
 import org.geoserver.security.impl.DefaultFileAccessManager;
+import org.geotools.api.data.DataStore;
+import org.geotools.api.data.Query;
+import org.geotools.api.feature.simple.SimpleFeature;
+import org.geotools.api.feature.simple.SimpleFeatureType;
+import org.geotools.data.DataUtilities;
+import org.geotools.geopkg.FeatureEntry;
+import org.geotools.geopkg.GeoPackage;
 import org.geotools.util.URLs;
 import org.h2.tools.DeleteDbFiles;
 import org.junit.After;
@@ -88,6 +97,7 @@ public class DataStoreFileUploadTest extends CatalogRESTTestSupport {
         removeStore("gs", "pds");
         removeStore("gs", "store with spaces");
         removeStore("gs", "san_andres_y_providencia");
+        removeStore("gs", "gpkg_replace");
     }
 
     @After
@@ -216,6 +226,58 @@ public class DataStoreFileUploadTest extends CatalogRESTTestSupport {
         DataStoreInfo ds2 = cat.getDataStoreByName("gs", "bt");
 
         assertEquals("bt10", cat.getFeatureTypesByDataStore(ds2).get(0).getName());
+    }
+
+    /**
+     * Closes the existing GeoPackage store before the upload replaces its file. Idle pooled connections keep a
+     * GeoPackage open, and Windows cannot replace an open file, so there the upload itself fails without the close. The
+     * test also checks the order on every file system: the store is disposed while the old file is still in place.
+     */
+    @Test
+    public void testGeoPackageReplace() throws Exception {
+        String path = ROOT_PATH + "/workspaces/gs/datastores/gpkg_replace/file.gpkg";
+        byte[] twoPoints = geoPackage(2);
+        assertEquals(
+                201,
+                putAsServletResponse(path, twoPoints, "application/octet-stream")
+                        .getStatus());
+        DataStoreInfo info = getCatalog().getDataStoreByName("gs", "gpkg_replace");
+        File file =
+                getDataDirectory().get("data/gs/gpkg_replace/gpkg_replace.gpkg").file();
+        DataStore store = (DataStore) info.getDataStore(null);
+        assertEquals(2, store.getFeatureSource("points").getCount(Query.ALL));
+
+        FileContentRecorder recorder = new FileContentRecorder(info.getId(), file);
+        ResourcePool pool = getCatalog().getResourcePool();
+        pool.addListener(recorder);
+        try {
+            assertEquals(
+                    201,
+                    putAsServletResponse(path, geoPackage(3), "application/octet-stream")
+                            .getStatus());
+        } finally {
+            pool.removeListener(recorder);
+        }
+
+        store = (DataStore) info.getDataStore(null);
+        assertEquals(3, store.getFeatureSource("points").getCount(Query.ALL));
+        assertEquals(1, recorder.disposedContents.size());
+        assertArrayEquals(twoPoints, recorder.disposedContents.get(0));
+    }
+
+    /** Returns a GeoPackage holding a "points" table with the given number of points. */
+    private byte[] geoPackage(int count) throws Exception {
+        SimpleFeatureType type = DataUtilities.createType("points", "geom:Point:srid=4326");
+        List<SimpleFeature> features = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            features.add(DataUtilities.createFeature(type, "points." + i + "=POINT(" + i + " " + i + ")"));
+        }
+        File file = new File(temp.newFolder(), "points.gpkg");
+        try (GeoPackage geoPackage = new GeoPackage(file)) {
+            geoPackage.init();
+            geoPackage.add(new FeatureEntry(), DataUtilities.collection(features));
+        }
+        return Files.readAllBytes(file.toPath());
     }
 
     @Test

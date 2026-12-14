@@ -35,6 +35,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -756,9 +757,9 @@ public class Capabilities_1_3_0_Transformer extends TransformerBase {
          */
         private void handleLayers(List<LayerInfo> layers, List<LayerGroupInfo> layerGroups) {
 
-            Set<LayerInfo> layersAlreadyProcessed = getLayersInGroups(new ArrayList<>(layerGroups));
+            Set<String> layerIdsInGroups = getLayerIdsInGroups(new ArrayList<>(layerGroups));
 
-            if (includeRootLayer(layers, layerGroups, layersAlreadyProcessed)) {
+            if (includeRootLayer(layers, layerGroups, layerIdsInGroups)) {
                 start("Layer");
                 handleRootLayerTitleAndAbstract();
                 Set<String> srs = getServiceSRSList();
@@ -782,13 +783,13 @@ public class Capabilities_1_3_0_Transformer extends TransformerBase {
                 }
 
                 // now encode each layer individually
-                handleLayerTree(layers, layersAlreadyProcessed, false);
+                handleLayerTree(layers, layerIdsInGroups, false);
 
                 end("Layer");
             } else {
                 if (layerGroups.isEmpty()) {
                     // now encode the single layer
-                    handleLayerTree(layers, layersAlreadyProcessed, true);
+                    handleLayerTree(layers, layerIdsInGroups, true);
                 } else {
                     try {
                         handleLayerGroups(new ArrayList<>(layerGroups), true);
@@ -813,8 +814,8 @@ public class Capabilities_1_3_0_Transformer extends TransformerBase {
         }
 
         private boolean includeRootLayer(
-                List<LayerInfo> layers, List<LayerGroupInfo> layerGroups, Set<LayerInfo> layersAlreadyProcessed) {
-            final PublishedInfo singleRoot = getSingleRoot(layers, layerGroups, layersAlreadyProcessed);
+                List<LayerInfo> layers, List<LayerGroupInfo> layerGroups, Set<String> layerIdsInGroups) {
+            final PublishedInfo singleRoot = getSingleRoot(layers, layerGroups, layerIdsInGroups);
             // is there a single top element? if not, we have to include root
             if (singleRoot != null) {
                 // first we check if the user has specified a rootLayer param
@@ -834,9 +835,9 @@ public class Capabilities_1_3_0_Transformer extends TransformerBase {
         }
 
         private PublishedInfo getSingleRoot(
-                List<LayerInfo> layers, List<LayerGroupInfo> layerGroups, Set<LayerInfo> layersAlreadyProcessed) {
+                List<LayerInfo> layers, List<LayerGroupInfo> layerGroups, Set<String> layerIdsInGroups) {
             List<LayerInfo> rootLayers = layers.stream()
-                    .filter(layer -> includeLayer(layersAlreadyProcessed, layer))
+                    .filter(layer -> includeLayer(layerIdsInGroups, layer))
                     .collect(Collectors.toList());
             List<LayerGroupInfo> rootGroups = filterNestedGroups(layerGroups);
             if (rootLayers.size() == 1 && rootGroups.isEmpty()) {
@@ -975,19 +976,18 @@ public class Capabilities_1_3_0_Transformer extends TransformerBase {
             return envelope.contains(world);
         }
 
-        private boolean includeLayer(Set<LayerInfo> layersAlreadyProcessed, LayerInfo layer) {
-            return layer.enabled() && !layersAlreadyProcessed.contains(layer) && isExposable(layer);
+        private boolean includeLayer(Set<String> layerIdsInGroups, LayerInfo layer) {
+            return layer.enabled() && !layerIdsInGroups.contains(layer.getId()) && isExposable(layer);
         }
 
-        private void handleLayerTree(
-                final List<LayerInfo> layers, Set<LayerInfo> layersAlreadyProcessed, boolean isRoot) {
+        private void handleLayerTree(final List<LayerInfo> layers, Set<String> layerIdsInGroups, boolean isRoot) {
             // Build a LayerTree only for the layers that have a wms path set. Process the ones that
             // don't first
             LayerTree nestedLayers = new LayerTree();
 
             // handle non nested layers
             for (LayerInfo layer : layers) {
-                if (!includeLayer(layersAlreadyProcessed, layer)) {
+                if (!includeLayer(layerIdsInGroups, layer)) {
                     continue;
                 }
                 final String path = layer.getPath();
@@ -1354,40 +1354,51 @@ public class Capabilities_1_3_0_Transformer extends TransformerBase {
             }
         }
 
+        /** @deprecated use {@link #getLayerIdsInGroups(List)}: a set of layers compares them in depth */
+        @Deprecated
         protected Set<LayerInfo> getLayersInGroups(List<LayerGroupInfo> layerGroups) {
-            Set<LayerInfo> layersAlreadyProcessed = new HashSet<>();
-
-            if (layerGroups == null || layerGroups.isEmpty()) {
-                return layersAlreadyProcessed;
-            }
-
-            List<LayerGroupInfo> topLevelGroups = filterNestedGroups(layerGroups);
-
-            for (LayerGroupInfo layerGroup : topLevelGroups) {
-                getLayersInGroup(layerGroup, layersAlreadyProcessed);
-            }
-
-            return layersAlreadyProcessed;
+            Set<LayerInfo> layers = new HashSet<>();
+            forEachLayerInGroups(layerGroups, layers::add);
+            return layers;
         }
 
-        private void getLayersInGroup(LayerGroupInfo layerGroup, Set<LayerInfo> layersAlreadyProcessed) {
+        /**
+         * The ids of the layers listed inside the groups, to leave them out of the top level list. The ids are compared
+         * because equals() compares the layers in depth, and catalog proxies copy collections to do so.
+         */
+        protected Set<String> getLayerIdsInGroups(List<LayerGroupInfo> layerGroups) {
+            Set<String> layerIds = new HashSet<>();
+            forEachLayerInGroups(layerGroups, layer -> layerIds.add(layer.getId()));
+            return layerIds;
+        }
+
+        private void forEachLayerInGroups(List<LayerGroupInfo> layerGroups, Consumer<LayerInfo> action) {
+            if (layerGroups == null || layerGroups.isEmpty()) {
+                return;
+            }
+            for (LayerGroupInfo layerGroup : filterNestedGroups(layerGroups)) {
+                forEachLayerInGroup(layerGroup, action);
+            }
+        }
+
+        private void forEachLayerInGroup(LayerGroupInfo layerGroup, Consumer<LayerInfo> action) {
 
             if (LayerGroupInfo.Mode.EO.equals(layerGroup.getMode())) {
-                layersAlreadyProcessed.add(layerGroup.getRootLayer());
+                action.accept(layerGroup.getRootLayer());
             }
 
             // handle children layers and groups
             if (LayerGroupInfo.Mode.OPAQUE_CONTAINER.equals(layerGroup.getMode())) {
                 // just hide the layers in the group
-                layersAlreadyProcessed.addAll(layerGroup.layers());
+                layerGroup.layers().forEach(action);
             } else if (!LayerGroupInfo.Mode.SINGLE.equals(layerGroup.getMode())) {
                 for (PublishedInfo child : layerGroup.getLayers()) {
                     if (child instanceof LayerInfo layer) {
                         if (isExposable(layer)) {
-                            layersAlreadyProcessed.add(layer);
+                            action.accept(layer);
                         }
                     } else {
-                        getLayersInGroup((LayerGroupInfo) child, layersAlreadyProcessed);
+                        forEachLayerInGroup((LayerGroupInfo) child, action);
                     }
                 }
             }

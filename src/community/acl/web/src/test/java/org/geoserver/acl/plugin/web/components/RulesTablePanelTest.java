@@ -4,6 +4,7 @@
  */
 package org.geoserver.acl.plugin.web.components;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.eq;
@@ -11,22 +12,38 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import org.apache.wicket.Component;
 import org.apache.wicket.markup.html.list.ListView;
 import org.apache.wicket.markup.repeater.OddEvenItem;
+import org.apache.wicket.markup.repeater.data.DataView;
+import org.apache.wicket.util.tester.FormTester;
+import org.apache.wicket.util.tester.TagTester;
 import org.geoserver.acl.domain.adminrules.AdminRule;
 import org.geoserver.acl.domain.adminrules.AdminRuleAdminService;
 import org.geoserver.acl.plugin.web.adminrules.model.AdminRulesTableDataProvider;
 import org.geoserver.acl.plugin.web.adminrules.model.MutableAdminRule;
 import org.geoserver.acl.plugin.web.support.AclWicketTestSupport;
 import org.geoserver.web.wicket.GeoServerDataProvider.Property;
+import org.geoserver.web.wicket.GeoServerTablePanel;
 import org.geoserver.web.wicket.ImageAjaxLink;
+import org.junit.After;
 import org.junit.Test;
 
 @SuppressWarnings("unused")
 public class RulesTablePanelTest extends AclWicketTestSupport {
+
+    private static final String HIDDEN = "visibility-hidden";
+
+    private static final String VISIBLE = "visibility-visible";
+
+    private static final Pattern INLINE_STYLE = Pattern.compile("\\sstyle=\"[^\"]*\"");
 
     List<AdminRule> createTestRules(final int count) {
         AdminRuleAdminService adminService = adminService();
@@ -37,6 +54,12 @@ public class RulesTablePanelTest extends AclWicketTestSupport {
 
     private AdminRule testRule(int i) {
         return AdminRule.user().withRolename("ROLE_" + i).withWorkspace("workspace-" + i);
+    }
+
+    // The table keeps the search text in the session, and the tests of this class share one session
+    @After
+    public void forgetSearchText() {
+        tester.getSession().removeAttribute(GeoServerTablePanel.FILTER_INPUTS);
     }
 
     @Test
@@ -115,5 +138,99 @@ public class RulesTablePanelTest extends AclWicketTestSupport {
         assertEquals(3, rule.getPriority());
         rule.setPriority(2); // priority is changed after moveUp
         verify(data, times(1)).moveUp(eq(rule));
+    }
+
+    @Test
+    public void testSecondPage() {
+        createTestRules(30);
+        tester.startComponentInPage(new RulesTablePanel<>("rulesPanel", new AdminRulesTableDataProvider()));
+        assertEquals(25, rows().size());
+
+        tester.clickLink("rulesPanel:navigatorBottom:navigator:next", true);
+
+        tester.assertNoErrorMessage();
+        List<MutableAdminRule> rows = rows();
+        assertEquals(5, rows.size());
+        assertEquals(26, rows.get(0).getPriority());
+    }
+
+    @Test
+    public void testSearchBox() {
+        createTestRules(30);
+        RulesTablePanel<MutableAdminRule> table =
+                tester.startComponentInPage(new RulesTablePanel<>("rulesPanel", new AdminRulesTableDataProvider()));
+
+        FormTester searchForm = tester.newFormTester("rulesPanel:filterForm");
+        searchForm.setValue("filter", "ROLE_3");
+        searchForm.submit("submit");
+
+        tester.assertNoErrorMessage();
+        List<MutableAdminRule> rows = rows();
+        assertEquals(List.of(3L, 30L), priorities(rows));
+        RulesDataProvider<MutableAdminRule> data = table.getDataProvider();
+        for (MutableAdminRule row : rows) {
+            assertFalse(data.canUp(row));
+            assertFalse(data.canDown(row));
+        }
+    }
+
+    @Test
+    public void testLastPageRemoved() {
+        createTestRules(30);
+        RulesTablePanel<MutableAdminRule> table =
+                tester.startComponentInPage(new RulesTablePanel<>("rulesPanel", new AdminRulesTableDataProvider()));
+        tester.clickLink("rulesPanel:navigatorBottom:navigator:next", true);
+        List<MutableAdminRule> lastPage = rows();
+        assertEquals(5, lastPage.size());
+
+        table.getDataProvider().remove(lastPage);
+        tester.startPage(tester.getLastRenderedPage());
+
+        tester.assertNoErrorMessage();
+        List<MutableAdminRule> rows = rows();
+        assertEquals(25, rows.size());
+        assertEquals(1, rows.get(0).getPriority());
+    }
+
+    @Test
+    public void testEdgeArrowsHidden() {
+        createTestRules(3);
+        tester.startComponentInPage(new RulesTablePanel<>("rulesPanel", new AdminRulesTableDataProvider()));
+
+        assertEquals(HIDDEN, arrowClass(1, "up"));
+        assertEquals(VISIBLE, arrowClass(1, "down"));
+        assertEquals(VISIBLE, arrowClass(3, "up"));
+        assertEquals(HIDDEN, arrowClass(3, "down"));
+    }
+
+    // GeoServer's content security policy ignores inline styles
+    @Test
+    public void testNoInlineStyles() {
+        createTestRules(3);
+        tester.startComponentInPage(new RulesTablePanel<>("rulesPanel", new AdminRulesTableDataProvider()));
+
+        String markup = tester.getLastResponseAsString();
+        Stream<MatchResult> inlineStyles = INLINE_STYLE.matcher(markup).results();
+        assertEquals(List.of(), inlineStyles.map(MatchResult::group).collect(Collectors.toList()));
+    }
+
+    private String arrowClass(int row, String arrow) {
+        String path = "rulesPanel:listContainer:items:" + row + ":itemProperties:5:component:" + arrow;
+        Component link = tester.getComponentFromLastRenderedPage(path);
+        TagTester tag = tester.getTagById(link.getMarkupId());
+        return tag.getAttribute("class");
+    }
+
+    private List<MutableAdminRule> rows() {
+        @SuppressWarnings("unchecked")
+        DataView<MutableAdminRule> items =
+                (DataView<MutableAdminRule>) tester.getComponentFromLastRenderedPage("rulesPanel:listContainer:items");
+        List<MutableAdminRule> rows = new ArrayList<>();
+        items.getItems().forEachRemaining(item -> rows.add(item.getModelObject()));
+        return rows;
+    }
+
+    private List<Long> priorities(List<MutableAdminRule> rules) {
+        return rules.stream().map(MutableAdminRule::getPriority).collect(Collectors.toList());
     }
 }

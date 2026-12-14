@@ -14,7 +14,6 @@ import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.util.resource.IResourceStream;
 import org.apache.wicket.util.resource.StringResourceStream;
 import org.apache.wicket.util.tester.FormTester;
-import org.geoserver.acl.domain.adminrules.AdminRule;
 import org.geoserver.acl.domain.adminrules.AdminRuleAdminService;
 import org.geoserver.acl.domain.rules.RuleAdminService;
 import org.geoserver.web.GeoServerWicketTestSupport;
@@ -36,8 +35,8 @@ public abstract class AclWicketTestSupport extends GeoServerWicketTestSupport {
 
     @After
     public void clearRules() {
-        AdminRuleAdminService adminService = adminService();
-        adminService.getAll().map(AdminRule::id).forEach(adminService::delete);
+        adminService().deleteAll();
+        ruleService().deleteAll();
     }
 
     protected AdminRuleAdminService adminService() {

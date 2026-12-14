@@ -191,11 +191,8 @@ public final class RulesTablePanel<R extends Serializable> extends GeoServerTabl
                 }
 
                 protected @Override void onComponentTag(ComponentTag tag) {
-                    if (RulesTablePanel.this.getDataProvider().canUp(rule)) {
-                        tag.put("style", "visibility:visible");
-                    } else {
-                        tag.put("style", "visibility:hidden");
-                    }
+                    super.onComponentTag(tag);
+                    setVisibility(tag, RulesTablePanel.this.getDataProvider().canUp(rule));
                 }
             };
             upLink.setOutputMarkupId(true);
@@ -212,16 +209,26 @@ public final class RulesTablePanel<R extends Serializable> extends GeoServerTabl
                 }
 
                 protected @Override void onComponentTag(ComponentTag tag) {
-                    if (RulesTablePanel.this.getDataProvider().canDown(rule)) {
-                        tag.put("style", "visibility:visible");
-                    } else {
-                        tag.put("style", "visibility:hidden");
-                    }
+                    super.onComponentTag(tag);
+                    setVisibility(tag, RulesTablePanel.this.getDataProvider().canDown(rule));
                 }
             };
             downLink.setOutputMarkupId(true);
             setImgAlt(downLink, "RulesTablePanel.buttons.down");
             return downLink;
+        }
+
+        /**
+         * Shows or hides an arrow with a CSS class of the GeoServer theme, because the content security policy of
+         * GeoServer ignores inline styles. The class sets visibility rather than display, to keep the arrows aligned
+         * across rows.
+         */
+        private void setVisibility(ComponentTag tag, boolean visible) {
+            if (visible) {
+                tag.put("class", "visibility-visible");
+            } else {
+                tag.put("class", "visibility-hidden");
+            }
         }
 
         private Component editLink() {

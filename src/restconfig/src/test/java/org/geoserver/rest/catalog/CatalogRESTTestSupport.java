@@ -6,18 +6,31 @@
 package org.geoserver.rest.catalog;
 
 import it.geosolutions.imageio.utilities.ImageIOUtilities;
+import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import org.custommonkey.xmlunit.SimpleNamespaceContext;
 import org.custommonkey.xmlunit.XMLUnit;
 import org.custommonkey.xmlunit.XpathEngine;
 import org.geoserver.catalog.Catalog;
+import org.geoserver.catalog.CoverageStoreInfo;
+import org.geoserver.catalog.DataStoreInfo;
+import org.geoserver.catalog.FeatureTypeInfo;
+import org.geoserver.catalog.ResourcePool;
 import org.geoserver.config.CatalogModificationUserUpdater;
 import org.geoserver.config.CatalogTimeStampUpdater;
 import org.geoserver.data.test.SystemTestData;
 import org.geoserver.security.AccessMode;
 import org.geoserver.test.GeoServerSystemTestSupport;
+import org.geotools.api.coverage.grid.GridCoverageReader;
+import org.geotools.api.data.DataAccess;
+import org.geotools.api.feature.type.FeatureType;
 import org.geotools.coverage.grid.GridCoverage2D;
 import org.junit.Before;
 
@@ -33,6 +46,40 @@ public abstract class CatalogRESTTestSupport extends GeoServerSystemTestSupport 
             coverage.dispose(true);
         } catch (Throwable t) {
             // Does nothing;
+        }
+    }
+
+    /** Records the content of a file each time the resource pool disposes the store with the given id. */
+    protected static class FileContentRecorder implements ResourcePool.Listener {
+
+        final String storeId;
+        final File file;
+        final List<byte[]> disposedContents = new ArrayList<>();
+
+        FileContentRecorder(String storeId, File file) {
+            this.storeId = storeId;
+            this.file = file;
+        }
+
+        @Override
+        public void disposed(DataStoreInfo dataStore, DataAccess da) {
+            if (storeId.equals(dataStore.getId())) record();
+        }
+
+        @Override
+        public void disposed(CoverageStoreInfo coverageStore, GridCoverageReader gcr) {
+            if (storeId.equals(coverageStore.getId())) record();
+        }
+
+        @Override
+        public void disposed(FeatureTypeInfo featureType, FeatureType ft) {}
+
+        private void record() {
+            try {
+                disposedContents.add(Files.readAllBytes(file.toPath()));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
         }
     }
 

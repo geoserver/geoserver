@@ -252,6 +252,13 @@ public class DataStoreFileController extends AbstractStoreUploadController {
 
         response.setStatus(HttpStatus.ACCEPTED.value());
 
+        // does the target datastore already exist?
+        DataStoreInfo info = catalog.getDataStoreByName(workspaceName, storeName);
+        if (info != null && format.toLowerCase().equals(lookupDataStoreFactoryFormat(info.getType()))) {
+            // the upload replaces the store files, close them first: Windows cannot replace an open file
+            catalog.getResourcePool().clear(info);
+        }
+
         // doFileUpload returns a List of File but in the case of a Put operation the list contains
         // only a value
         List<Resource> files = doFileUpload(method, workspaceName, storeName, filename, format, request);
@@ -273,9 +280,6 @@ public class DataStoreFileController extends AbstractStoreUploadController {
         // create a builder to help build catalog objects
         CatalogBuilder builder = new CatalogBuilder(catalog);
         builder.setWorkspace(catalog.getWorkspaceByName(workspaceName));
-
-        // does the target datastore already exist?
-        DataStoreInfo info = catalog.getDataStoreByName(workspaceName, storeName);
 
         // set the namespace uri
         NamespaceInfo namespace = catalog.getNamespaceByPrefix(workspaceName);

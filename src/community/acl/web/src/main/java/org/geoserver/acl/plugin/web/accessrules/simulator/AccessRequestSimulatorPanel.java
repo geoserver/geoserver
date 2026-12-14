@@ -34,7 +34,7 @@ import org.geoserver.acl.plugin.web.components.PublishedInfoAutoCompleteTextFiel
 import org.geoserver.acl.plugin.web.components.RulesTablePanel;
 import org.geoserver.acl.plugin.web.components.Select2SetMultiChoice;
 import org.geoserver.acl.plugin.web.support.SerializableFunction;
-import org.geoserver.acl.plugin.web.support.SerializablePredicate;
+import org.jspecify.annotations.Nullable;
 import org.wicketstuff.select2.ChoiceProvider;
 import org.wicketstuff.select2.Response;
 import org.wicketstuff.select2.StringTextChoiceProvider;
@@ -199,8 +199,7 @@ public class AccessRequestSimulatorPanel extends Panel {
     }
 
     public void open(AjaxRequestTarget target) {
-        SerializablePredicate<MutableRule> filter = panelModel.getMatchingRulesFilter();
-        setOpen(true, filter);
+        setOpen(true, panelModel.getMatchingRuleIds());
         target.add(this);
         target.add(rulesTable);
     }
@@ -211,8 +210,8 @@ public class AccessRequestSimulatorPanel extends Panel {
         target.add(rulesTable);
     }
 
-    private void setOpen(boolean open, SerializablePredicate<MutableRule> filter) {
-        rulesTable.getDataProvider().setFilter(filter);
+    private void setOpen(boolean open, @Nullable IModel<Set<String>> ruleIds) {
+        rulesTable.getDataProvider().setShownRuleIds(ruleIds);
         rulesTable.setFilteredMode(open);
         this.setVisible(open);
     }

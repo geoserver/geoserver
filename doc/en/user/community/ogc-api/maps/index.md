@@ -160,7 +160,9 @@ The area, size and appearance of the map are controlled by the parameters of the
 - `width` and `height`, or `scale-denominator`, to size the image. If you leave out the width or the height,
   GeoServer computes it, see [Map size and shape](#map-size-and-shape) below.
 - `mm-per-pixel`, the size of a pixel on the display, 0.28 mm when not given.
-- `datetime`, to select a time in a layer with a time dimension.
+- `datetime`, to select a time in a layer with a time dimension. When neither `datetime` nor an elevation
+  `subset` is given, the map draws the layer default time and elevation, as WMS does. Use `datetime=../..`
+  to draw all times.
 - `crs`, the CRS of the delivered map. Both the extended `http://www.opengis.net/def/crs/EPSG/0/4326` form and the SafeCURIE `[EPSG:4326]` form are
   accepted; these forms follow the axis order declared by the CRS authority, while a plain `EPSG:4326` is always
   longitude/latitude. The same holds for `bbox-crs`, `subset-crs` and `center-crs`.

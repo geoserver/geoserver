@@ -137,6 +137,12 @@ public class CoverageStoreFileController extends AbstractStoreUploadController {
 
         Format coverageFormat = getCoverageFormat(format);
 
+        CoverageStoreInfo info = catalog.getCoverageStoreByName(workspaceName, storeName);
+        if (info != null) {
+            // the upload replaces the store files, close them first: Windows cannot replace an open file
+            catalog.getResourcePool().clear(info);
+        }
+
         // doFileUpload returns a List of File but in the case of a Put operation the list contains
         // only a value
         List<Resource> files = doFileUpload(method, workspaceName, storeName, filename, format, request);
@@ -147,7 +153,6 @@ public class CoverageStoreFileController extends AbstractStoreUploadController {
         builder.setWorkspace(catalog.getWorkspaceByName(workspaceName));
 
         // create the coverage store
-        CoverageStoreInfo info = catalog.getCoverageStoreByName(workspaceName, storeName);
         boolean add = false;
         if (info == null) {
             // create a new coverage store

@@ -7,10 +7,13 @@
 package org.geoserver.acl.plugin.web.adminrules.model;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.geoserver.acl.domain.adminrules.AdminRule;
 import org.geoserver.acl.domain.adminrules.AdminRuleAdminService;
 import org.geoserver.acl.domain.adminrules.AdminRuleIdentifierConflictException;
+import org.geoserver.acl.domain.listing.Listing;
 import org.geoserver.acl.plugin.web.components.RulesDataProvider;
 import org.geoserver.acl.plugin.web.components.RulesTablePanel;
 import org.geoserver.acl.plugin.web.support.ApplicationContextSupport;
@@ -41,8 +44,25 @@ public class AdminRulesTableDataProvider extends RulesDataProvider<MutableAdminR
     }
 
     @Override
-    protected List<MutableAdminRule> doReload() {
-        return adminService().getAll().map(MutableAdminRule::new).collect(Collectors.toList());
+    protected List<MutableAdminRule> list(Listing listing) {
+        Stream<AdminRule> rules = adminService().getAll(listing);
+        return rules.map(MutableAdminRule::new).collect(Collectors.toList());
+    }
+
+    @Override
+    protected int countMatches(List<String> tokens) {
+        return adminService().count(tokens);
+    }
+
+    @Override
+    protected int countAll() {
+        return adminService().count();
+    }
+
+    @Override
+    protected Optional<MutableAdminRule> find(String id) {
+        Optional<AdminRule> rule = adminService().get(id);
+        return rule.map(MutableAdminRule::new);
     }
 
     protected @Override void delete(MutableAdminRule rule) {

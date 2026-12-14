@@ -18,7 +18,6 @@ import org.geoserver.acl.authorization.AccessRequest;
 import org.geoserver.acl.authorization.AuthorizationService;
 import org.geoserver.acl.plugin.web.components.AbstractRulesModel;
 import org.geoserver.acl.plugin.web.support.ApplicationContextSupport;
-import org.geoserver.acl.plugin.web.support.SerializablePredicate;
 
 @SuppressWarnings("serial")
 public class AccessRequestSimulatorModel extends AbstractRulesModel {
@@ -88,8 +87,9 @@ public class AccessRequestSimulatorModel extends AbstractRulesModel {
         return ApplicationContextSupport.getBeanOfType(AuthorizationService.class);
     }
 
-    public SerializablePredicate<MutableRule> getMatchingRulesFilter() {
-        return rule -> matchingRules.contains(rule.getId());
+    /** Gives, at each call, the ids of the rules matched by the simulation run last. */
+    public IModel<Set<String>> getMatchingRuleIds() {
+        return () -> matchingRules;
     }
 
     public void clear() {

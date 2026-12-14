@@ -145,3 +145,8 @@ The [upgrade notes of GeoServer ACL](https://geoserver.org/geoserver-acl/admin_g
 - A request waits at most 10 seconds for its authorization decision, then fails.
 - The plugin asks for responses in [Smile](https://github.com/FasterXML/smile-format-specification), a binary JSON format, with JSON as a fallback. Set
   `geoserver.acl.client.format=json` for JSON responses.
+- The rule tables of the web interface read one page of rules at a time from the ACL service, and the service answers
+  the search box. The search looks for the keywords in the text criteria of a rule, such as the role or the workspace,
+  and in its access. It does not search the priority or the IP address range, and a keyword in quotes is searched
+  without its quotes. The data rules table cannot be sorted by priority.
+- Against an ACL 3.0 service, the rule tables load all the rules each time they are displayed, as the 3.0 plugin did.

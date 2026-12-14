@@ -7,7 +7,10 @@
 package org.geoserver.acl.plugin.web.accessrules.model;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.geoserver.acl.domain.listing.Listing;
 import org.geoserver.acl.domain.rules.Rule;
 import org.geoserver.acl.domain.rules.RuleAdminService;
 import org.geoserver.acl.domain.rules.RuleIdentifierConflictException;
@@ -24,7 +27,7 @@ import org.springframework.dao.DuplicateKeyException;
 @SuppressWarnings("serial")
 public class DataAccessRulesDataProvider extends RulesDataProvider<MutableRule> {
 
-    public static final Property<MutableRule> PRIORITY = new BeanProperty<>("priority");
+    public static final Property<MutableRule> PRIORITY = RuleBeanProperty.of("priority");
     public static final Property<MutableRule> ROLE = RuleBeanProperty.of("roleName");
     public static final Property<MutableRule> USER = RuleBeanProperty.of("userName");
     public static final Property<MutableRule> SERVICE = RuleBeanProperty.of("service");
@@ -56,8 +59,25 @@ public class DataAccessRulesDataProvider extends RulesDataProvider<MutableRule> 
     }
 
     @Override
-    protected List<MutableRule> doReload() {
-        return adminService().getAll().map(MutableRule::new).collect(Collectors.toList());
+    protected List<MutableRule> list(Listing listing) {
+        Stream<Rule> rules = adminService().getAll(listing);
+        return rules.map(MutableRule::new).collect(Collectors.toList());
+    }
+
+    @Override
+    protected int countMatches(List<String> tokens) {
+        return adminService().count(tokens);
+    }
+
+    @Override
+    protected int countAll() {
+        return adminService().count();
+    }
+
+    @Override
+    protected Optional<MutableRule> find(String id) {
+        Optional<Rule> rule = adminService().get(id);
+        return rule.map(MutableRule::new);
     }
 
     @Override

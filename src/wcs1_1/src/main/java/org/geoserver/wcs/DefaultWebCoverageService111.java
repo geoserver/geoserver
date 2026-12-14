@@ -68,6 +68,7 @@ import org.geotools.coverage.grid.GridCoverage2D;
 import org.geotools.coverage.grid.GridGeometry2D;
 import org.geotools.coverage.grid.io.AbstractGridFormat;
 import org.geotools.coverage.grid.io.GridCoverage2DReader;
+import org.geotools.coverage.grid.io.OverviewPolicy;
 import org.geotools.geometry.GeneralBounds;
 import org.geotools.gml2.SrsSyntax;
 import org.geotools.gml2.bindings.GML2EncodingUtils;
@@ -299,8 +300,17 @@ public class DefaultWebCoverageService111 implements WebCoverageService111 {
             readParameters = readParametersClone;
 
             // Check we're not being requested to read too much data from input (first check,
-            // guesses the grid size using the information contained in CoverageInfo)
-            checkInputLimits(wcs, meta, reader, requestedGridGeometry);
+            // guesses the grid size using the information contained in CoverageInfo), on the overview
+            // policy the read will use: formats having an overview policy read parameter use it, the
+            // others get the WCS one through the hints
+            OverviewPolicy policy = wcs.getOverviewPolicy();
+            for (GeneralParameterValue param : readParameters) {
+                if (param.getDescriptor().getName().equals(AbstractGridFormat.OVERVIEW_POLICY.getName())
+                        && ((ParameterValue<?>) param).getValue() instanceof OverviewPolicy readPolicy) {
+                    policy = readPolicy;
+                }
+            }
+            checkInputLimits(wcs, meta, reader, requestedGridGeometry, policy);
 
             //
             // Check if we have a filter among the params

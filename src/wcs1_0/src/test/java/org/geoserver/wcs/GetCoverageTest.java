@@ -20,7 +20,9 @@ import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.StringReader;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -30,6 +32,7 @@ import net.opengis.wcs10.GetCoverageType;
 import org.apache.commons.io.IOUtils;
 import org.custommonkey.xmlunit.XMLAssert;
 import org.geoserver.catalog.Catalog;
+import org.geoserver.catalog.CoverageDimensionInfo;
 import org.geoserver.catalog.CoverageInfo;
 import org.geoserver.catalog.DimensionInfo;
 import org.geoserver.catalog.DimensionPresentation;
@@ -54,6 +57,7 @@ import org.geotools.api.referencing.operation.MathTransform;
 import org.geotools.coverage.grid.GeneralGridEnvelope;
 import org.geotools.coverage.grid.GridCoverage2D;
 import org.geotools.coverage.grid.io.GridCoverage2DReader;
+import org.geotools.coverage.grid.io.OverviewPolicy;
 import org.geotools.coverage.processing.operation.MultiplyConst;
 import org.geotools.gce.geotiff.GeoTiffFormat;
 import org.geotools.gce.geotiff.GeoTiffReader;
@@ -61,6 +65,7 @@ import org.geotools.geometry.GeneralBounds;
 import org.geotools.geometry.PixelTranslation;
 import org.geotools.referencing.CRS;
 import org.geotools.referencing.operation.transform.AffineTransform2D;
+import org.geotools.util.NumberRange;
 import org.geotools.util.PreventLocalEntityResolver;
 import org.geotools.wcs.WCSConfiguration;
 import org.hamcrest.CoreMatchers;
@@ -332,6 +337,76 @@ public class GetCoverageTest extends WCSTestSupport {
             assertTrue(error.matches(".*read too much data.*"));
         } finally {
             setInputLimit(0);
+        }
+    }
+
+    /** The read limit is estimated on the overview the configured policy picks, not on the native resolution. */
+    @Test
+    public void testInputLimitsOverview() throws Exception {
+        // 3 byte bands: the native 360x360 is about 380KB, the 180x180 overview about 95KB
+        setInputLimit(200);
+        setOverviewPolicy(OverviewPolicy.QUALITY);
+        try {
+            String url = "wcs?sourcecoverage=" + getLayerId(TASMANIA_BM)
+                    + "&request=getcoverage&service=wcs&version=1.0.0&format=image/geotiff"
+                    + "&bbox=146.5,-44.5,148,-43&crs=EPSG:4326&width=120&height=120";
+            assertThat(getAsServletResponse(url).getContentType(), CoreMatchers.startsWith("image/tiff"));
+
+            setOverviewPolicy(OverviewPolicy.IGNORE);
+            Document dom = getAsDOM(url);
+            String error = xpath.evaluate("/ServiceExceptionReport/ServiceException/text()", dom);
+            assertThat(error, containsString("read too much data"));
+        } finally {
+            setOverviewPolicy(null);
+            setInputLimit(0);
+        }
+    }
+
+    /** The overview is picked on the scale of the whole request, while only the part inside the coverage is read. */
+    @Test
+    public void testInputLimitsPartialOverlap() throws Exception {
+        // the bbox is twice the coverage on each axis: 720 native pixels to 240 picks the 180x180 overview,
+        // about 95KB for the 360x360 native pixels inside the coverage
+        setInputLimit(200);
+        setOverviewPolicy(OverviewPolicy.QUALITY);
+        try {
+            String url = "wcs?sourcecoverage=" + getLayerId(TASMANIA_BM)
+                    + "&request=getcoverage&service=wcs&version=1.0.0&format=image/geotiff"
+                    + "&bbox=146.5,-44.5,149.5,-41.5&crs=EPSG:4326&width=240&height=240";
+            assertThat(getAsServletResponse(url).getContentType(), CoreMatchers.startsWith("image/tiff"));
+        } finally {
+            setOverviewPolicy(null);
+            setInputLimit(0);
+        }
+    }
+
+    /** The pixel size comes from the reader sample model, not from the configured band ranges. */
+    @Test
+    public void testInputLimitsSampleModel() throws Exception {
+        // unbounded band ranges would count 64 bits per band, the sample model gives the actual 8
+        Catalog catalog = getCatalog();
+        CoverageInfo coverage = catalog.getCoverageByName(getLayerId(TASMANIA_BM));
+        List<NumberRange<? extends Number>> ranges = new ArrayList<>();
+        for (CoverageDimensionInfo dimension : coverage.getDimensions()) {
+            ranges.add(dimension.getRange());
+            dimension.setRange(NumberRange.create(Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY));
+        }
+        catalog.save(coverage);
+        setInputLimit(200);
+        setOverviewPolicy(OverviewPolicy.QUALITY);
+        try {
+            String url = "wcs?sourcecoverage=" + getLayerId(TASMANIA_BM)
+                    + "&request=getcoverage&service=wcs&version=1.0.0&format=image/geotiff"
+                    + "&bbox=146.5,-44.5,148,-43&crs=EPSG:4326&width=120&height=120";
+            assertThat(getAsServletResponse(url).getContentType(), CoreMatchers.startsWith("image/tiff"));
+        } finally {
+            setOverviewPolicy(null);
+            setInputLimit(0);
+            List<CoverageDimensionInfo> dimensions = coverage.getDimensions();
+            for (int i = 0; i < dimensions.size(); i++) {
+                dimensions.get(i).setRange(ranges.get(i));
+            }
+            catalog.save(coverage);
         }
     }
 
@@ -847,6 +922,14 @@ public class GetCoverageTest extends WCSTestSupport {
         GeoServer gs = getGeoServer();
         WCSInfo info = gs.getService(WCSInfo.class);
         info.setMaxInputMemory(kbytes);
+        gs.save(info);
+    }
+
+    /** Sets the WCS overview policy, null restores the IGNORE default. */
+    private void setOverviewPolicy(OverviewPolicy policy) {
+        GeoServer gs = getGeoServer();
+        WCSInfo info = gs.getService(WCSInfo.class);
+        info.setOverviewPolicy(policy);
         gs.save(info);
     }
 

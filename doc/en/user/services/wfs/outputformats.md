@@ -11,11 +11,15 @@ where `<format>` is one of the following options:
 | Format | Syntax | Notes |
 |----|----|----|
 | GML2 | `outputFormat=GML2` | Default option for WFS 1.0.0 |
-| GML3 | `outputFormat=GML3` | Default option for WFS 1.1.0 and 2.0.0 |
+| GML3 | `outputFormat=GML3` | Default option for WFS 1.1.0 |
+| GML32 | `outputFormat=gml32` | Default option for WFS 2.0.0 |
 | Shapefile | `outputFormat=shape-zip` | ZIP archive will be generated containing the shapefile (see [Shapefile output](#wfs_outputformat_shapezip) below). |
 | JSON | `outputFormat=application/json` | Returns a GeoJSON or a JSON output. Note `outputFormat=json` is only supported for getFeature (for backward compatibility). |
 | JSONP | `outputFormat=text/javascript` | Returns a [JSONP](http://en.wikipedia.org/wiki/JSONP) in the form: `parseResponse(...json...)`. See [WMS vendor parameters](../wms/vendor.md) to change the callback name. Note that this format is disabled by default (See [Global variables affecting WMS](../wms/global.md)). |
 | CSV | `outputFormat=csv` | Returns a CSV (comma-separated values) file |
+
+!!! note
+    The `xsi:schemaLocation` of a GML response points to a DescribeFeatureType request in the WFS version matching the GML version of the output: `version=1.0.0` for GML 2, `version=1.1.0` for GML 3.1.1 and `version=2.0.0` for GML 3.2. The version of the GetFeature request does not change it. For example, the GML3 output of a WFS 2.0.0 GetFeature references the GML 3.1.1 schema returned by DescribeFeatureType 1.1.0.
 
 <!-- admonition follows -->
 

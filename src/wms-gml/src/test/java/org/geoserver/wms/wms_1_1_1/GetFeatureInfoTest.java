@@ -5,6 +5,8 @@
  */
 package org.geoserver.wms.wms_1_1_1;
 
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -258,6 +260,27 @@ public class GetFeatureInfoTest extends WMSTestSupport {
     @Test
     public void testXML311NoData() throws Exception {
         this.testGMLNoData(XML311FeatureInfoOutputFormat.FORMAT);
+    }
+
+    @Test
+    public void testGML3SchemaLocation() throws Exception {
+        String layer = getLayerId(MockData.FORESTS);
+        String request = "wms?version=1.1.1&bbox=-0.002,-0.002,0.002,0.002&styles=&format=jpeg"
+                + "&info_format="
+                + GML3FeatureInfoOutputFormat.FORMAT
+                + "&request=GetFeatureInfo&layers="
+                + layer
+                + "&query_layers="
+                + layer
+                + "&width=20&height=20&x=10&y=10";
+        Document doc = getAsDOM(request);
+
+        String schemaLocation = doc.getDocumentElement().getAttribute("xsi:schemaLocation");
+        assertThat(
+                schemaLocation,
+                containsString(
+                        MockData.CITE_URI
+                                + " http://localhost:8080/geoserver/wfs?service=WFS&version=1.1.0&request=DescribeFeatureType&typeName=cite%3AForests"));
     }
 
     @Test

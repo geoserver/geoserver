@@ -30576,8 +30576,8 @@
 <li>the on-disk configuration is <strong>left untouched</strong> --- nothing is rewritten, so the data directory keeps working with the older GeoServer until you migrate it.</li>
 </ul>
 <p>For example, opening a GeoServer 2.x data directory whose <code>web</code> chain used an <code>openIdConnectAuthentication</code> filter named <code>keycloak-oidc</code> produces, on the administrator home page:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>The following security components could not be loaded and have been disabled. They were most likely created
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>by a community plugin that is not installed in this GeoServer; reconfigure or remove them and restart GeoServer:
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>The following security components could not be loaded and have been disabled. Correct or remove each one, or
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>install the plugin that created it, and restart GeoServer:
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>  * keycloak-oidc (gs-sec-oauth2-openid-connect (OpenID Connect / Azure AD)): Created by the no longer installed
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    plugin gs-sec-oauth2-openid-connect (OpenID Connect / Azure AD); reconfigure it with the current

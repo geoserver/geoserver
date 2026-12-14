@@ -30302,6 +30302,7 @@
 <p><em>Security Settings page</em></p>
 <h2 id="active-role-service">Active role service<a class="headerlink" href="#active-role-service" title="Permanent link">&para;</a></h2>
 <p>This option sets the active <a href="../../usergrouprole/roleservices/">role service</a> (provides information about roles). Role services are managed on the <a href="../ugr/">Users, Groups, Roles</a> page. There can be only one active role service at one time.</p>
+<p>If the active role service cannot be loaded when GeoServer starts, for example because its roles file is damaged, GeoServer uses the <code>default</code> role service instead, and users get the roles of the <code>default</code> role service until the problem is fixed. The administrator home page lists the role service that was replaced, with the reason, and the log has the full error.</p>
 <h2 id="encryption">Encryption<a class="headerlink" href="#encryption" title="Permanent link">&para;</a></h2>
 <p>The GeoServer user interface (UI) can sometimes expose parameters in plain text inside the URLs. As a result, it may be desirable to encrypt the URL parameters. To enable encryption, select <strong>Encrypt web admin URL parameters</strong>. This will configure GeoServer to uses a PBE-based <a href="../../passwd/#security_passwd_encryption">Password encryption</a>.</p>
 <p>For example, with this feature enabled, the page:</p>

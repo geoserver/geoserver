@@ -9,6 +9,7 @@ import static org.geoserver.rest.RestBaseController.ROOT_PATH;
 import static org.geoserver.security.impl.DefaultFileAccessManager.GEOSERVER_DATA_SANDBOX;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.startsWith;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
@@ -41,6 +42,7 @@ import org.geoserver.catalog.CoverageInfo;
 import org.geoserver.catalog.CoverageStoreInfo;
 import org.geoserver.catalog.CoverageView;
 import org.geoserver.catalog.DataStoreInfo;
+import org.geoserver.catalog.ResourcePool;
 import org.geoserver.catalog.WorkspaceInfo;
 import org.geoserver.data.test.MockData;
 import org.geoserver.data.test.SystemTestData;
@@ -53,10 +55,12 @@ import org.geoserver.rest.util.RESTUtils;
 import org.geoserver.security.FileAccessManager;
 import org.geoserver.security.impl.DefaultFileAccessManager;
 import org.geotools.api.coverage.grid.GridCoverageReader;
+import org.geotools.api.coverage.grid.GridEnvelope;
 import org.geotools.api.data.DataStore;
 import org.geotools.api.data.Query;
 import org.geotools.api.data.SimpleFeatureSource;
 import org.geotools.api.referencing.FactoryException;
+import org.geotools.coverage.grid.GridCoverage2D;
 import org.geotools.coverage.grid.io.GridCoverage2DReader;
 import org.geotools.coverage.grid.io.StructuredGridCoverage2DReader;
 import org.geotools.gce.imagemosaic.ImageMosaicFormat;
@@ -102,6 +106,7 @@ public class CoverageStoreFileUploadTest extends CatalogRESTTestSupport {
                     coverage.getStore().getName());
         }
         removeStore("sf", "usa");
+        removeStore("sf", "ncom");
     }
 
     @Test
@@ -112,6 +117,46 @@ public class CoverageStoreFileUploadTest extends CatalogRESTTestSupport {
         assertNotNull(cs);
         CoverageInfo ci = getCatalog().getCoverageByName("sf", "usa");
         assertNotNull(ci);
+    }
+
+    /**
+     * Closes the existing coverage store before the upload replaces its file, as Windows cannot replace an open file.
+     * The test checks the order: the store is disposed while the old file is still in place.
+     */
+    @Test
+    public void testGeoTiffReplace() throws Exception {
+        byte[] tiff = FileUtils.readFileToByteArray(
+                URLs.urlToFile(getClass().getResource("test-data/NCOM_wattemp_020_20081031T0000000_12.tiff")));
+        String path = RestBaseController.ROOT_PATH + "/workspaces/sf/coveragestores/ncom/file.geotiff";
+        assertEquals(201, putAsServletResponse(path, tiff, "image/tiff").getStatus());
+        CoverageStoreInfo info = getCatalog().getCoverageStoreByName("sf", "ncom");
+        File file = getDataDirectory().get("data/sf/ncom/ncom.geotiff").file();
+        // keep a single open reader for the store
+        ResourcePool pool = getCatalog().getResourcePool();
+        pool.clear(info);
+        GridEnvelope uploadedRange =
+                ((GridCoverage2DReader) info.getGridCoverageReader(null, null)).getOriginalGridRange();
+
+        // a trailing byte gives a different file holding the same image
+        byte[] replacement = Arrays.copyOf(tiff, tiff.length + 1);
+        FileContentRecorder recorder = new FileContentRecorder(info.getId(), file);
+        pool.addListener(recorder);
+        try {
+            assertEquals(
+                    201, putAsServletResponse(path, replacement, "image/tiff").getStatus());
+        } finally {
+            pool.removeListener(recorder);
+        }
+
+        assertArrayEquals(replacement, FileUtils.readFileToByteArray(file));
+        GridCoverage2D coverage = ((GridCoverage2DReader) info.getGridCoverageReader(null, null)).read();
+        try {
+            assertEquals(uploadedRange, coverage.getGridGeometry().getGridRange2D());
+        } finally {
+            dispose(coverage);
+        }
+        assertEquals(1, recorder.disposedContents.size());
+        assertArrayEquals(tiff, recorder.disposedContents.get(0));
     }
 
     /** uploads a file with an invalid file type (ELF). Should throw. */

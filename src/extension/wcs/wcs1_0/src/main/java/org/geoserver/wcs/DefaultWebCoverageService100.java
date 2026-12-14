@@ -71,6 +71,7 @@ import org.geotools.coverage.grid.GridEnvelope2D;
 import org.geotools.coverage.grid.GridGeometry2D;
 import org.geotools.coverage.grid.io.AbstractGridFormat;
 import org.geotools.coverage.grid.io.GridCoverage2DReader;
+import org.geotools.coverage.grid.io.OverviewPolicy;
 import org.geotools.gce.imagemosaic.ImageMosaicFormat;
 import org.geotools.geometry.GeneralBounds;
 import org.geotools.parameter.DefaultParameterDescriptor;
@@ -351,8 +352,16 @@ public class DefaultWebCoverageService100 implements WebCoverageService100 {
                         CoverageUtils.mergeParameter(parameterDescriptors, readParameters, filter, "FILTER", "Filter");
             }
 
-            // Check we're not going to read too much data
-            checkInputLimits(wcs, meta, reader, requestedGridGeometry);
+            // Check we're not going to read too much data, on the overview policy the read will use: formats
+            // having an overview policy read parameter use it, the others get the WCS one through the hints
+            OverviewPolicy policy = wcs.getOverviewPolicy();
+            for (GeneralParameterValue param : readParameters) {
+                if (param.getDescriptor().getName().equals(AbstractGridFormat.OVERVIEW_POLICY.getName())
+                        && ((ParameterValue<?>) param).getValue() instanceof OverviewPolicy readPolicy) {
+                    policy = readPolicy;
+                }
+            }
+            checkInputLimits(wcs, meta, reader, requestedGridGeometry, policy);
 
             //
             // Checking for supported Interpolation Methods

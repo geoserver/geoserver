@@ -3,6 +3,41 @@
 # error out if any statements fail
 set -e
 
+# upload_to_sourceforge
+# uploads the release artifacts of distribution/$tag to SourceForge, returns 1 if a required
+# upload fails. Bash ignores "set -e" in a function called as a condition: each command checks
+# its own result.
+function upload_to_sourceforge() {
+  local release_dir=/home/pfs/project/g/ge/geoserver/GeoServer/$tag
+  local result=0
+
+  pushd distribution/$tag > /dev/null || return 1
+  rsync -ave "ssh " *-bin.zip *-war.zip *doc.zip $SF_USER@$SF_HOST:$release_dir/ || result=1
+  # don't fail if exe or pdf is not around
+  rsync -ave "ssh " *.exe *.pdf $SF_USER@$SF_HOST:$release_dir/ || true
+  rsync -ave "ssh " plugins/*.zip $SF_USER@$SF_HOST:"$release_dir/extensions" || result=1
+  popd > /dev/null
+  return $result
+}
+
+# print_manual_upload_instructions
+# tells the release manager how to upload the artifacts to SourceForge by hand. The artifacts
+# are on the Jenkins machine, they have to be downloaded from the geoserver-release build first.
+function print_manual_upload_instructions() {
+  local release_dir=/home/pfs/project/g/ge/geoserver/GeoServer/$tag
+
+  echo
+  echo "The upload to SourceForge failed. The other release steps are done: do not run this job again."
+  echo "Upload the artifacts by hand from a machine with ssh access to SourceForge:"
+  echo "1. Download the artifacts of the geoserver-release build of $tag, with its \"(all files in zip)\" link:"
+  echo "   <geoserver-release build URL>/artifact/distribution/$tag/*zip*/$tag.zip"
+  echo "2. Unzip the file, and upload its contents from the $tag folder:"
+  echo "   rsync -ave ssh *-bin.zip *-war.zip *doc.zip <sf-user>@$SF_HOST:$release_dir/"
+  echo "   rsync -ave ssh plugins/*.zip <sf-user>@$SF_HOST:$release_dir/extensions"
+  echo "The Windows installer goes to $release_dir/ as well."
+  echo "When SourceForge refuses ssh connections, use the upload page of the project files instead."
+}
+
 function usage() {
   echo "$0 [options] <tag> <branch> <user> <email>"
   echo
@@ -104,25 +139,17 @@ fi
 popd > /dev/null
 
 # upload artifacts to sourceforge
-
-pushd distribution/$tag > /dev/null
-
+# A failed upload does not stop the job: the Maven artifacts are already deployed, and the
+# release branch still has to be reverted and merged back. The failure is reported at the end.
+upload_failed=false
 if [ -z $SKIP_UPLOAD ]; then
-  rsync -ave "ssh " *-bin.zip *-war.zip *doc.zip $SF_USER@$SF_HOST:/home/pfs/project/g/ge/geoserver/GeoServer/$tag/
-  
-  # don't fail if exe or pdf is not around
-  set +e
-  rsync -ave "ssh " *.exe  *.pdf $SF_USER@$SF_HOST:/home/pfs/project/g/ge/geoserver/GeoServer/$tag/
-  set -e
-  pushd plugins > /dev/null
-  rsync -ave "ssh " *.zip $SF_USER@$SF_HOST:"/home/pfs/project/g/ge/geoserver/GeoServer/$tag/extensions"
-  popd > /dev/null
+  if ! upload_to_sourceforge; then
+    upload_failed=true
+  fi
 else
   echo "Skipping rsync -ave "ssh " *.zip *.exe $SF_USER@$SF_HOST:/home/pfs/project/g/ge/geoserver/GeoServer/$tag/"
   echo "Skipping rsync -ave "ssh " *.zip $SF_USER@$SF_HOST:"/home/pfs/project/g/ge/geoserver/GeoServer/$tag/extensions""
 fi
-
-popd > /dev/null
 
 # GeoServer 3.x+: revert release commit on branch, merge back to development branch
 if [ "$major_version" -ge 3 ]; then
@@ -144,5 +171,10 @@ if [ "$major_version" -ge 3 ]; then
     git commit -am "Advance $branch to $new_ver-SNAPSHOT"
   fi
   git push origin $branch
+fi
+
+if [ "$upload_failed" == true ]; then
+  print_manual_upload_instructions
+  exit 1
 fi
 

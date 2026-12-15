@@ -188,7 +188,7 @@ public class ProxifyingURLMangler implements URLMangler {
     }
 
     private void collectHeader(Map<String, String> headers, String headerName) {
-        String headerValue = HTTPHeadersCollector.getHeader(headerName);
+        String headerValue = singleValue(HTTPHeadersCollector.getHeader(headerName));
         if (headerValue != null) {
             if (headerName.equals(Headers.FORWARDED.asString())) {
                 collectForwardedHeaders(headers, headerValue);
@@ -196,6 +196,16 @@ public class ProxifyingURLMangler implements URLMangler {
                 headers.put(toTemplate(headerName), headerValue);
             }
         }
+    }
+
+    /**
+     * A request that went through more than one proxy can carry a list of values in these headers. A list does not say
+     * which of its values is the public address, so a header that holds one counts as missing.
+     *
+     * @return the header value, or {@code null} if the header is missing or holds a list of values
+     */
+    private static String singleValue(String headerValue) {
+        return headerValue == null || headerValue.indexOf(',') >= 0 ? null : headerValue;
     }
 
     private void collectForwardedHeaders(Map<String, String> headers, String headerValue) {

@@ -1515,6 +1515,39 @@ public class GetFeatureTest extends WFS20TestSupport {
     }
 
     @Test
+    public void testGML32SchemaLocation() throws Exception {
+        Document doc =
+                getAsDOM("wfs?request=GetFeature&typeNames=cdf:Fifteen&version=2.0.0&service=wfs&outputFormat=gml32");
+
+        assertFifteenSchemaLocation(doc, "2.0.0");
+    }
+
+    // DescribeFeatureType 2.0.0 returns the GML 3.2 schema matching the output
+    @Test
+    public void testWfs11GML32SchemaLocation() throws Exception {
+        Document doc =
+                getAsDOM("wfs?request=GetFeature&typeName=cdf:Fifteen&version=1.1.0&service=wfs&outputFormat=gml32");
+
+        assertFifteenSchemaLocation(doc, "2.0.0");
+    }
+
+    @Test
+    public void testWfs10GML32SchemaLocation() throws Exception {
+        Document doc =
+                getAsDOM("wfs?request=GetFeature&typeName=cdf:Fifteen&version=1.0.0&service=wfs&outputFormat=gml32");
+
+        assertFifteenSchemaLocation(doc, "2.0.0");
+    }
+
+    private static void assertFifteenSchemaLocation(Document doc, String describeFeatureTypeVersion) {
+        String schemaLocation = doc.getDocumentElement().getAttribute("xsi:schemaLocation");
+        String fifteenSchema = "http://localhost:8080/geoserver/wfs?service=WFS&version="
+                + describeFeatureTypeVersion
+                + "&request=DescribeFeatureType&typeName=cdf%3AFifteen";
+        assertThat(schemaLocation, containsString(MockData.CDF_URI + " " + fifteenSchema));
+    }
+
+    @Test
     public void testGml32MimeType() throws Exception {
         // test GET request
         String url = "wfs?request=GetFeature&typeName=cdf:Fifteen&version=2.0"

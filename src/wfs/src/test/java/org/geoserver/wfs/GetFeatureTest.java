@@ -7,6 +7,8 @@ package org.geoserver.wfs;
 
 import static org.custommonkey.xmlunit.XMLAssert.assertXpathEvaluatesTo;
 import static org.custommonkey.xmlunit.XMLAssert.assertXpathExists;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
@@ -356,6 +358,25 @@ public class GetFeatureTest extends WFSTestSupport {
         if (i >= parsedLocations.length) {
             fail("Could not find the http://www.opengis.net/cite schema location!");
         }
+    }
+
+    // DescribeFeatureType 1.1.0 returns the GML 3.1.1 schema matching the output
+    @Test
+    public void testGML3SchemaLocation() throws Exception {
+        Document doc = getAsDOM(
+                "wfs?request=GetFeature&typename=cdf:Fifteen,cite:Bridges&version=1.0.0&service=wfs&outputFormat=gml3");
+
+        String schemaLocation = doc.getDocumentElement().getAttribute("xsi:schemaLocation");
+        assertThat(
+                schemaLocation,
+                containsString(
+                        MockData.CDF_URI
+                                + " http://localhost:8080/geoserver/wfs?service=WFS&version=1.1.0&request=DescribeFeatureType&typeName=cdf%3AFifteen"));
+        assertThat(
+                schemaLocation,
+                containsString(
+                        MockData.CITE_URI
+                                + " http://localhost:8080/geoserver/wfs?service=WFS&version=1.1.0&request=DescribeFeatureType&typeName=cite%3ABridges"));
     }
 
     @Test

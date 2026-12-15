@@ -94,9 +94,9 @@
     <!-- ================================ -->
     <!-- Project version management       -->
     <!-- ================================ -->
-    <revision>3.0.3-SNAPSHOT</revision>
-    <gt.version>35.3-SNAPSHOT</gt.version>
-    <gwc.version>2.0.3-SNAPSHOT</gwc.version>
+    <revision>3.0.3</revision>
+    <gt.version>35.3</gt.version>
+    <gwc.version>2.0.3</gwc.version>
     <!-- -8<- [start:bom-versions] -->
     <spring.version>7.1.0</spring.version>
     <spring.security.version>7.2.0</spring.security.version>

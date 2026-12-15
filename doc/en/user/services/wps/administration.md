@@ -39,6 +39,8 @@ Two system properties change these times, both in seconds:
 
 In a cluster whose nodes share the resource storage directory, one node per period performs the check. The node that checks writes the `.last-cleanup` file in the directory. The other nodes see that the file changed and skip their own check. When the node stops, another one takes over within two periods. A node that starts and finds the file skips its first check, so a node that runs alone performs its first check one period later after a restart.
 
+A check that takes longer than the period overlaps with the next one: the node that is checking writes the file again only at its next run, so another node finds the file unchanged and starts its own check. Set `org.geoserver.wps.storageCleanerPeriod` to a value longer than the time a full check takes, so that one check runs at a time.
+
 The nodes take no lock on the file, and their clocks can differ. If the file cannot be read or written, every node performs the check at every period.
 
 ## Process status page

@@ -92,9 +92,15 @@ public class WPSStorageCleaner extends TimerTask {
      * 02:20  B  reads t2, had t2      writes t3, scans
      * }</pre>
      *
-     * <p>Two nodes scan in the same period only when both read the marker within the few milliseconds before one of
-     * them writes it. The extra scan is harmless: a scan only deletes expired files, and deleting them twice changes
-     * nothing.
+     * <p>Two nodes scan at the same time in two cases:
+     *
+     * <ul>
+     *   <li>Both read the marker within the few milliseconds before one of them writes it.
+     *   <li>A scan takes longer than the period. The scanning node writes no token until its next run, so another node
+     *       finds the token unchanged and starts its own scan.
+     * </ul>
+     *
+     * <p>The extra scan is harmless: a scan only deletes expired files, and deleting them twice changes nothing.
      *
      * <p>The check compares the content of the marker and ignores its modification time. The clocks of the nodes and of
      * the file server can differ, and a network file system can report an old modification time.
@@ -119,7 +125,7 @@ public class WPSStorageCleaner extends TimerTask {
             return true;
         }
 
-        // write the marker before the scan, so the other nodes skip while this one is scanning
+        // write the marker before the scan, so the other nodes skip at their next run
         String newToken = UUID.randomUUID().toString();
         try {
             Files.writeString(marker, newToken);

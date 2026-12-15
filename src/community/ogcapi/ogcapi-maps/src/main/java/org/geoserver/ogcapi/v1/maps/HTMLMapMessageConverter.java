@@ -22,6 +22,8 @@ import org.geoserver.ogcapi.APIBBoxParser;
 import org.geoserver.ogcapi.APIRequestInfo;
 import org.geoserver.ogcapi.AbstractServiceHTMLMessageConverter;
 import org.geoserver.ogcapi.FreemarkerTemplateSupport;
+import org.geoserver.ows.URLMangler;
+import org.geoserver.ows.util.ResponseUtils;
 import org.geoserver.wms.GetMapRequest;
 import org.geoserver.wms.WMSInfo;
 import org.geoserver.wms.WMSMapContent;
@@ -61,7 +63,10 @@ public class HTMLMapMessageConverter extends AbstractServiceHTMLMessageConverter
         model.put("axisOrder", axisOrder(crsCurie).name());
         APIRequestInfo ri = APIRequestInfo.get();
         HttpServletRequest httpRequest = ri.getRequest();
-        model.put("url", httpRequest.getRequestURL());
+        String path = httpRequest
+                .getRequestURI()
+                .substring(httpRequest.getContextPath().length());
+        model.put("url", ResponseUtils.buildURL(ri.getBaseURL(), path, null, URLMangler.URLType.SERVICE));
         model.put("parameters", getLayerParameter(getMapRequest.getRawKvp()));
         // the layer chooser of a dataset map preview, empty for the map of a single collection
         model.put("collections", htmlMap.getCollections());

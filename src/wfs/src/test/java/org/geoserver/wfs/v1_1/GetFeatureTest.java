@@ -708,6 +708,29 @@ public class GetFeatureTest extends WFSTestSupport {
     }
 
     @Test
+    public void testGML3SchemaLocation() throws Exception {
+        Document doc =
+                getAsDOM("wfs?request=GetFeature&typeName=cdf:Fifteen&version=1.1.0&service=wfs&outputFormat=gml3");
+
+        assertEquals(fifteenSchema("1.1.0"), getSchemaLocation(doc, SystemTestData.CDF_URI));
+    }
+
+    @Test
+    public void testWfs20GML3SchemaLocation() throws Exception {
+        Document doc =
+                getAsDOM("wfs?request=GetFeature&typeName=cdf:Fifteen&version=2.0.0&service=wfs&outputFormat=gml3");
+
+        assertEquals(fifteenSchema("2.0.0"), getSchemaLocation(doc, SystemTestData.CDF_URI));
+    }
+
+    private static String fifteenSchema(String version) {
+        return "http://localhost:8080/geoserver/wfs?service=WFS&version="
+                + version
+                + "&request=DescribeFeatureType&outputFormat=text%2Fxml%3B%20subtype%3Dgml%2F3.1.1"
+                + "&typeName=cdf%3AFifteen";
+    }
+
+    @Test
     public void testFeatureMembers() throws Exception {
         WFSInfo wfs = getWFS();
         GeoServer gs = getGeoServer();

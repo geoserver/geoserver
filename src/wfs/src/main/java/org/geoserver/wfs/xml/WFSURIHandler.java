@@ -248,18 +248,7 @@ public class WFSURIHandler extends URIHandlerImpl {
             FeatureTypeInfo[] featureTypes = dft.run(request);
 
             // generate the response
-            XmlSchemaEncoder schemaEncoder = null;
-            switch (ver) {
-                case V_10:
-                    schemaEncoder = new XmlSchemaEncoder.V10(geoServer);
-                    break;
-                case V_11:
-                    schemaEncoder = new XmlSchemaEncoder.V11(geoServer);
-                    break;
-                case V_20:
-                default:
-                    schemaEncoder = new XmlSchemaEncoder.V20(geoServer);
-            }
+            XmlSchemaEncoder schemaEncoder = schemaEncoder((String) kv.get("OUTPUTFORMAT"), ver);
 
             // build a "dummy" operation descriptor and call the encoder
             Operation op =
@@ -276,5 +265,38 @@ public class WFSURIHandler extends URIHandlerImpl {
 
         // fall back on regular behaviour
         return super.createInputStream(uri, options);
+    }
+
+    /**
+     * The encoder of the schema to return for a DescribeFeatureType URL.
+     *
+     * <p>The URL may ask for a GML version with outputFormat, as the schema links of GetFeature responses do. If it
+     * does not, or if no XML schema encoder has that output format, the schema is in the default GML version of the WFS
+     * version.
+     */
+    private XmlSchemaEncoder schemaEncoder(String outputFormat, WFSInfo.Version version) {
+        XmlSchemaEncoder gml2 = new XmlSchemaEncoder.V10(geoServer);
+        XmlSchemaEncoder gml3 = new XmlSchemaEncoder.V11(geoServer);
+        XmlSchemaEncoder gml32 = new XmlSchemaEncoder.V20(geoServer);
+        for (XmlSchemaEncoder encoder : List.of(gml2, gml3, gml32)) {
+            if (hasOutputFormat(encoder, outputFormat)) {
+                return encoder;
+            }
+        }
+        return switch (version) {
+            case V_10 -> gml2;
+            case V_11 -> gml3;
+            case V_20 -> gml32;
+        };
+    }
+
+    /** Output format names are case insensitive, as they are for the dispatcher. */
+    private boolean hasOutputFormat(XmlSchemaEncoder encoder, String outputFormat) {
+        for (String format : encoder.getOutputFormats()) {
+            if (format.equalsIgnoreCase(outputFormat)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

@@ -22,7 +22,10 @@ where ``<format>`` is one of the following options:
      - Default option for WFS 1.0.0
    * - GML3
      - ``outputFormat=GML3``
-     - Default option for WFS 1.1.0 and 2.0.0
+     - Default option for WFS 1.1.0
+   * - GML32
+     - ``outputFormat=gml32``
+     - Default option for WFS 2.0.0
    * - Shapefile
      - ``outputFormat=shape-zip``
      - ZIP archive will be generated containing the shapefile (see :ref:`wfs_outputformat_shapezip` below).
@@ -35,6 +38,8 @@ where ``<format>`` is one of the following options:
    * - CSV
      - ``outputFormat=csv``
      - Returns a CSV (comma-separated values) file
+
+.. note:: The ``xsi:schemaLocation`` of a GML response points to a DescribeFeatureType request in the WFS version of the GetFeature request. The link asks for a schema in the GML version of the response with ``outputFormat``. For example, the GML3 output of a WFS 2.0.0 GetFeature links to DescribeFeatureType with ``version=2.0.0&outputFormat=text/xml; subtype=gml/3.1.1``.
 
 .. note:: Some additional output formats (such as :ref:`Excel <excel_extension>`) are available with the use of an extension. The full list of output formats supported by a particular GeoServer instance can be found by performing a WFS :ref:`wfs_getcap` request.
 

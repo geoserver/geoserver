@@ -245,8 +245,7 @@ public class GML3OutputFormat extends WFSGetFeatureOutputFormat implements Compl
 
         // declare application schema namespaces
 
-        Map<String, String> params =
-                params("service", "WFS", "version", request.getVersion(), "request", "DescribeFeatureType");
+        Map<String, String> params = describeFeatureTypeParams(request.getVersion());
         for (Map.Entry<String, Set<ResourceInfo>> stringSetEntry : ns2metas.entrySet()) {
             Map.Entry entry = stringSetEntry;
 
@@ -295,6 +294,27 @@ public class GML3OutputFormat extends WFSGetFeatureOutputFormat implements Compl
         } else {
             encode(results, output, encoder);
         }
+    }
+
+    /**
+     * The parameters of the DescribeFeatureType URL linked from the response as the schema of its feature types.
+     *
+     * <p>The URL uses the WFS version of the request: GeoServer serves this request with it, while the other WFS
+     * versions may be disabled. It asks for the GML version of this output format with outputFormat. Without it,
+     * DescribeFeatureType returns a schema in the default GML version of the WFS version, and the GML 3.1.1 output of a
+     * WFS 2.0.0 request would link to a GML 3.2 schema.
+     */
+    private Map<String, String> describeFeatureTypeParams(String wfsVersion) {
+        String outputFormat = getDescribeFeatureTypeOutputFormat();
+        return params(
+                "service",
+                "WFS",
+                "version",
+                wfsVersion,
+                "request",
+                "DescribeFeatureType",
+                "outputFormat",
+                outputFormat);
     }
 
     protected void updateConfiguration(
@@ -407,6 +427,11 @@ public class GML3OutputFormat extends WFSGetFeatureOutputFormat implements Compl
 
     protected String getRelativeWfsSchemaLocation() {
         return "wfs/1.1.0/wfs.xsd";
+    }
+
+    /** The DescribeFeatureType output format returning schemas in GML 3.1.1, the GML version of this output format. */
+    protected String getDescribeFeatureTypeOutputFormat() {
+        return "text/xml; subtype=gml/3.1.1";
     }
 
     public static boolean isComplexFeature(FeatureCollectionResponse results) {

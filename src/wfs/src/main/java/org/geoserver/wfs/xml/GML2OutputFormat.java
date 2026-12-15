@@ -24,7 +24,6 @@ import org.geoserver.catalog.Catalog;
 import org.geoserver.catalog.FeatureTypeInfo;
 import org.geoserver.catalog.ResourceInfo;
 import org.geoserver.config.GeoServer;
-import org.geoserver.config.GeoServerInfo;
 import org.geoserver.config.SettingsInfo;
 import org.geoserver.ows.URLMangler.URLType;
 import org.geoserver.platform.Operation;
@@ -129,7 +128,7 @@ public class GML2OutputFormat extends WFSGetFeatureOutputFormat implements Compl
                 // FeatureInfo
                 // meaning it might be a coverage or a remote wms layer
                 if (meta instanceof FeatureTypeInfo info) {
-                    String location = typeSchemaLocation(geoServer.getGlobal(), info, request.getBaseUrl());
+                    String location = typeSchemaLocation(info, request);
                     ftNamespaces.put(uri, location);
                 }
             }
@@ -255,17 +254,20 @@ public class GML2OutputFormat extends WFSGetFeatureOutputFormat implements Compl
         return org.geoserver.wfs.xml.v1_0_0.WFS.CANONICAL_SCHEMA_LOCATION_BASIC;
     }
 
-    protected String typeSchemaLocation(GeoServerInfo global, FeatureTypeInfo meta, String baseUrl) {
-        Map<String, String> params = params(
-                "service",
-                "WFS",
-                "version",
-                "1.0.0",
-                "request",
-                "DescribeFeatureType",
-                "typeName",
-                meta.prefixedName());
-        return buildURL(baseUrl, "wfs", params, URLType.SERVICE);
+    /**
+     * The DescribeFeatureType URL linked from the response as the schema of a feature type.
+     *
+     * <p>The URL uses the WFS version of the request: GeoServer serves this request with it, while the other WFS
+     * versions may be disabled. It asks for a GML 2 schema with outputFormat, because DescribeFeatureType returns GML 2
+     * schemas by default in WFS 1.0.0 only.
+     */
+    protected String typeSchemaLocation(FeatureTypeInfo meta, GetFeatureRequest request) {
+        Map<String, String> params =
+                params("service", "WFS", "version", request.getVersion(), "request", "DescribeFeatureType");
+        params.put("outputFormat", "XMLSCHEMA");
+        // typeName goes last: prepare() appends the other feature types of the namespace to the URL
+        params.put("typeName", meta.prefixedName());
+        return buildURL(request.getBaseUrl(), "wfs", params, URLType.SERVICE);
     }
 
     @Override

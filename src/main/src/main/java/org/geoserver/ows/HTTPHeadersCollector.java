@@ -11,6 +11,7 @@ import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.Map;
@@ -19,8 +20,8 @@ import org.geoserver.ows.util.CaseInsensitiveMap;
 
 /**
  * Collects headers on behalf of {@link ProxifyingURLMangler}, so that they can be used also for asynchronoous
- * executions happening outside of request threads. Given the specific usage, only the first value of headers is
- * collected.
+ * executions happening outside of request threads. A header that comes on more than one line is collected as one list
+ * of values separated by commas, the same as if it came on a single line.
  */
 public class HTTPHeadersCollector implements GeoServerFilter {
 
@@ -56,8 +57,7 @@ public class HTTPHeadersCollector implements GeoServerFilter {
         Map<String, String> headers = new CaseInsensitiveMap<>(new HashMap<>());
         while (names.hasMoreElements()) {
             String header = names.nextElement();
-            String value = request.getHeader(header);
-            headers.put(header, value);
+            headers.put(header, String.join(", ", Collections.list(request.getHeaders(header))));
         }
         HEADERS.set(headers);
     }

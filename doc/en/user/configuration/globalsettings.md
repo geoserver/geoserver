@@ -76,7 +76,31 @@ Specifies the global character encoding that will be used in XML responses. Defa
 
 #### Number of Decimals {: #config_globalsettings_decimals }
 
-Refers to the number of decimal places returned in a GML GetFeature response. Also useful in optimizing bandwidth. Default is **8**.
+Configure rounding for text formats (such as GML, GeoJSON and CSV) by setting number of digits after the decimal point. Configuring an appropriate value for your dataset output is also useful in optimizing bandwidth.
+
+- **Default**: number of decimals used when no override applies. Overrides are checked first (layer, then workspace or global settings), followed by the layer default and then this default.
+  
+  Default is `8`.
+
+- **Override**: number of decimals for coordinates, by CRS code or unit of measure of the output CRS, one per line:
+    
+    A CRS code takes precedence over an authority, which takes precedence over a unit of measure:
+
+    - CRS code: an EPSG number such as `28992`, `CRS84`, or `AUTHORITY:CODE` such as `IAU:49900`.
+    - Authority: `EPSG` matches any CRS code from that authority.
+    - Unit of measure: `m`, `km`, `degree`, `ft`, `Foot_US`.
+
+    This allows a single service to return degree output (such as `CRS84`) with `8` decimals (about 1 mm), and `m` output (such as `EPSG:28992` ) with `2` decimals (1 cm).
+    
+    ```
+    degree=8
+    m=2
+    28992=2
+    EPSG=8
+    CRS84=8
+    IAU:49900=6
+    ```
+
 
 #### Verbose XML output {: #config_globalsettings_verbose_xml }
 

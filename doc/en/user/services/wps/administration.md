@@ -28,6 +28,19 @@ Resource settings:
 - *Resource storage directory*: where on disk the input, temporary and output resources associated to a certain process will be kept. By default it will be the `temp/wps` directory inside the GeoServer data directory
 - *External output directory*: Some processes allow execution outputs to be stored in an external output directory (not subject to `Resource expiration timeout`). To enable this functionality provide a path to external storage with the understanding that you are responsible for managing the contents of this folder. Leave empty to disable writing outside of the resource storage.
 
+### Clearing of expired resources
+
+GeoServer checks the resource storage directory for expired resources 10 seconds after startup, and then every 60 seconds. The check reads the attributes of every file in the directory, so on a network file system holding many executions it adds a constant load on the file server.
+
+Two system properties change these times, both in seconds:
+
+- `org.geoserver.wps.storageCleanerDelay` sets the wait between startup and the first check.
+- `org.geoserver.wps.storageCleanerPeriod` sets the time between one check and the next, for example `-Dorg.geoserver.wps.storageCleanerPeriod=600`. An expired resource then stays on disk for up to one period after its timeout. With a value of 0 or less the check runs at most once, after startup, so the period should be positive.
+
+In a cluster whose nodes share the resource storage directory, one node per period performs the check. The node that checks writes the `.last-cleanup` file in the directory. The other nodes see that the file changed and skip their own check. When the node stops, another one takes over within two periods. A node that starts and finds the file skips its first check, so a node that runs alone performs its first check one period later after a restart.
+
+The nodes take no lock on the file, and their clocks can differ. If the file cannot be read or written, every node performs the check at every period.
+
 ## Process status page
 
 The process status page, available in the "About & Status" section, reports about running, and recently completed, processes:

@@ -246,7 +246,7 @@ public class GML3OutputFormat extends WFSGetFeatureOutputFormat implements Compl
         // declare application schema namespaces
 
         Map<String, String> params =
-                params("service", "WFS", "version", request.getVersion(), "request", "DescribeFeatureType");
+                params("service", "WFS", "version", getDescribeFeatureTypeVersion(), "request", "DescribeFeatureType");
         for (Map.Entry<String, Set<ResourceInfo>> stringSetEntry : ns2metas.entrySet()) {
             Map.Entry entry = stringSetEntry;
 
@@ -407,6 +407,17 @@ public class GML3OutputFormat extends WFSGetFeatureOutputFormat implements Compl
 
     protected String getRelativeWfsSchemaLocation() {
         return "wfs/1.1.0/wfs.xsd";
+    }
+
+    /**
+     * The WFS version of the DescribeFeatureType URL in the schema location of the response.
+     *
+     * <p>DescribeFeatureType returns a schema in the default GML version of the requested WFS version. This version
+     * must match the GML version of the output, whatever the version of the GetFeature request. Otherwise schema-aware
+     * clients get a schema for another GML version. WFS 1.1.0 returns GML 3.1.1 schemas.
+     */
+    protected String getDescribeFeatureTypeVersion() {
+        return "1.1.0";
     }
 
     public static boolean isComplexFeature(FeatureCollectionResponse results) {

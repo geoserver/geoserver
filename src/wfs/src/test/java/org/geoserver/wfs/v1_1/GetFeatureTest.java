@@ -8,6 +8,7 @@ package org.geoserver.wfs.v1_1;
 import static org.custommonkey.xmlunit.XMLAssert.assertXpathEvaluatesTo;
 import static org.custommonkey.xmlunit.XMLAssert.assertXpathExists;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
@@ -705,6 +706,31 @@ public class GetFeatureTest extends WFSTestSupport {
         XMLAssert.assertXpathEvaluatesTo("1", "count(//wfs:FeatureCollection/gml:featureMembers/cdf:Fifteen)", doc);
         XMLAssert.assertXpathEvaluatesTo(
                 "Fifteen.2", "//wfs:FeatureCollection/gml:featureMembers/cdf:Fifteen/@gml:id", doc);
+    }
+
+    @Test
+    public void testGML3SchemaLocation() throws Exception {
+        Document doc =
+                getAsDOM("wfs?request=GetFeature&typeName=cdf:Fifteen&version=1.1.0&service=wfs&outputFormat=gml3");
+
+        assertFifteenSchemaLocation(doc, "1.1.0");
+    }
+
+    // DescribeFeatureType 1.1.0 returns the GML 3.1.1 schema matching the output
+    @Test
+    public void testWfs20GML3SchemaLocation() throws Exception {
+        Document doc =
+                getAsDOM("wfs?request=GetFeature&typeName=cdf:Fifteen&version=2.0.0&service=wfs&outputFormat=gml3");
+
+        assertFifteenSchemaLocation(doc, "1.1.0");
+    }
+
+    private static void assertFifteenSchemaLocation(Document doc, String describeFeatureTypeVersion) {
+        String schemaLocation = doc.getDocumentElement().getAttribute("xsi:schemaLocation");
+        String fifteenSchema = "http://localhost:8080/geoserver/wfs?service=WFS&version="
+                + describeFeatureTypeVersion
+                + "&request=DescribeFeatureType&typeName=cdf%3AFifteen";
+        assertThat(schemaLocation, containsString(SystemTestData.CDF_URI + " " + fifteenSchema));
     }
 
     @Test

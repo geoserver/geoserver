@@ -159,6 +159,12 @@ public class GML32OutputFormat extends GML3OutputFormat {
         return "wfs/2.0/wfs.xsd";
     }
 
+    /** WFS 2.0.0 returns GML 3.2 schemas. */
+    @Override
+    protected String getDescribeFeatureTypeVersion() {
+        return "2.0.0";
+    }
+
     @Override
     protected DOMSource getXSLT() {
         return GML32OutputFormat.xslt;

@@ -25,6 +25,7 @@ import org.geoserver.catalog.FeatureTypeInfo;
 import org.geoserver.catalog.ResourceInfo;
 import org.geoserver.config.GeoServer;
 import org.geoserver.config.GeoServerInfo;
+import org.geoserver.config.NumberOfDecimals;
 import org.geoserver.config.SettingsInfo;
 import org.geoserver.ows.URLMangler.URLType;
 import org.geoserver.platform.Operation;
@@ -155,11 +156,13 @@ public class GML2OutputFormat extends WFSGetFeatureOutputFormat implements Compl
             // track num decimals, in cases where the query has multiple types we choose the max
             // of all the values (same deal as above, might not be a vector due to GetFeatureInfo
             // reusing this)
+            CoordinateReferenceSystem outputCRS = features.getSchema().getCoordinateReferenceSystem();
+            FeatureTypeInfo featureTypeInfo = meta instanceof FeatureTypeInfo info ? info : null;
+            int ftiDecimals = NumberOfDecimals.getNumDecimals(featureTypeInfo, geoServer.getSettings(), outputCRS);
+            if (ftiDecimals >= 0) {
+                numDecimals = Math.max(numDecimals, ftiDecimals);
+            }
             if (meta instanceof FeatureTypeInfo info) {
-                int ftiDecimals = info.getNumDecimals();
-                if (ftiDecimals > 0) {
-                    numDecimals = numDecimals == -1 ? ftiDecimals : Math.max(numDecimals, ftiDecimals);
-                }
                 boolean pad = info.getPadWithZeros();
                 if (pad) {
                     padWithZeros = true;

@@ -123,6 +123,60 @@ public class URLManglersTest extends GeoServerSystemTestSupport {
         }
     }
 
+    /** A header value may hold anything, the placeholder it is written in place of included. */
+    @Test(timeout = 30000)
+    public void testProxyBaseUrlHeaderHoldingItsOwnPlaceholder() {
+        System.setProperty("PROXY_BASE_URL", "${X-Forwarded-Proto}://${X-Forwarded-Host}/geoserver");
+        System.setProperty("PROXY_BASE_URL_HEADERS", "true");
+        try {
+            GeoServerEnvironment.reloadAllowEnvParametrization();
+            Map<String, String> headers = new CaseInsensitiveMap<>(new HashMap<>());
+            headers.put("X-Forwarded-Proto", "https");
+            headers.put("X-Forwarded-Host", "${x-forwarded-host}a");
+            HTTPHeadersCollector.HEADERS.set(headers);
+            String url = buildURL(BASEURL, "test", null, URLType.SERVICE);
+            // what comes out still holds a placeholder, so it is not used as the base
+            assertEquals(BASEURL + "/test", url);
+        } finally {
+            HTTPHeadersCollector.HEADERS.remove();
+            System.clearProperty("PROXY_BASE_URL");
+            System.clearProperty("PROXY_BASE_URL_HEADERS");
+            GeoServerEnvironment.reloadAllowEnvParametrization();
+        }
+    }
+
+    /** A header value holding the placeholder of another header is not used, so its header counts as missing. */
+    @Test
+    public void testProxyBaseUrlHeaderHoldingThePlaceholderOfAnotherHeader() {
+        String template = "${X-Forwarded-Proto}://${X-Forwarded-Host}/geoserver";
+        // the headers are written in the template one after the other, so both ways are checked
+        assertEquals(
+                BASEURL + "/test",
+                buildUrlFromHeaders(
+                        template, Map.of("X-Forwarded-Proto", "https", "X-Forwarded-Host", "${x-forwarded-proto}")));
+        assertEquals(
+                BASEURL + "/test",
+                buildUrlFromHeaders(
+                        template,
+                        Map.of("X-Forwarded-Proto", "${x-forwarded-host}", "X-Forwarded-Host", "gs.example.org")));
+    }
+
+    /** The same goes for each component of the Forwarded header, and the other components are still used. */
+    @Test
+    public void testProxyBaseUrlForwardedComponentHoldingAPlaceholder() {
+        String template = "${Forwarded.proto}://${Forwarded.host}/geoserver";
+        assertEquals(
+                BASEURL + "/test",
+                buildUrlFromHeaders(template, Map.of("Forwarded", "proto=https;host=${forwarded.proto}")));
+        assertEquals(
+                BASEURL + "/test",
+                buildUrlFromHeaders(template, Map.of("Forwarded", "proto=${forwarded.host};host=gs.example.org")));
+        assertEquals(
+                "https://gs.example.org/geoserver/test",
+                buildUrlFromHeaders(
+                        template, Map.of("Forwarded", "for=${forwarded.host};proto=https;host=gs.example.org")));
+    }
+
     @Test
     public void testProxyBaseUrlSystemPropertyDisabled() {
         System.setProperty("PROXY_BASE_URL", "${X-Forwarded-Proto}://${X-Forwarded-Host}/${proxy.custom}");
@@ -136,6 +190,24 @@ public class URLManglersTest extends GeoServerSystemTestSupport {
             String url = buildURL(BASEURL, "test", null, URLType.SERVICE);
             assertEquals("${X-Forwarded-Proto}://${X-Forwarded-Host}/http://custom.host/test", url);
         } finally {
+            System.clearProperty("PROXY_BASE_URL");
+            System.clearProperty("PROXY_BASE_URL_HEADERS");
+            GeoServerEnvironment.reloadAllowEnvParametrization();
+        }
+    }
+
+    /** Builds a URL with the Proxy Base URL template given, for a request that has these headers. */
+    private String buildUrlFromHeaders(String proxyBaseUrl, Map<String, String> requestHeaders) {
+        System.setProperty("PROXY_BASE_URL", proxyBaseUrl);
+        System.setProperty("PROXY_BASE_URL_HEADERS", "true");
+        try {
+            GeoServerEnvironment.reloadAllowEnvParametrization();
+            Map<String, String> headers = new CaseInsensitiveMap<>(new HashMap<>());
+            requestHeaders.forEach(headers::put);
+            HTTPHeadersCollector.HEADERS.set(headers);
+            return buildURL(BASEURL, "test", null, URLType.SERVICE);
+        } finally {
+            HTTPHeadersCollector.HEADERS.remove();
             System.clearProperty("PROXY_BASE_URL");
             System.clearProperty("PROXY_BASE_URL_HEADERS");
             GeoServerEnvironment.reloadAllowEnvParametrization();

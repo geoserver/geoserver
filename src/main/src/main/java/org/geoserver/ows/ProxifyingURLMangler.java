@@ -192,7 +192,7 @@ public class ProxifyingURLMangler implements URLMangler {
         if (headerValue != null) {
             if (headerName.equals(Headers.FORWARDED.asString())) {
                 collectForwardedHeaders(headers, headerValue);
-            } else {
+            } else if (!holdsPlaceholder(headerValue)) {
                 headers.put(toTemplate(headerName), headerValue);
             }
         }
@@ -201,11 +201,16 @@ public class ProxifyingURLMangler implements URLMangler {
     private void collectForwardedHeaders(Map<String, String> headers, String headerValue) {
         FORWARDED_PATTERNS.forEach((comp, pattern) -> {
             Matcher m = pattern.matcher(headerValue);
-            if (m.matches()) {
+            if (m.matches() && !holdsPlaceholder(m.group(2))) {
                 String key = toTemplate(Headers.FORWARDED.asString() + "." + comp);
                 headers.put(key, m.group(2));
             }
         });
+    }
+
+    /** A value that holds the start of a placeholder is not used, and counts as missing. */
+    private static boolean holdsPlaceholder(String value) {
+        return value.contains(TEMPLATE_PREFIX);
     }
 
     private String toTemplate(String header) {

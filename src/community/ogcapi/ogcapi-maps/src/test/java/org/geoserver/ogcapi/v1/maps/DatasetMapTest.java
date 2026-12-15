@@ -26,6 +26,8 @@ import org.geoserver.catalog.CatalogBuilder;
 import org.geoserver.catalog.FeatureTypeInfo;
 import org.geoserver.catalog.LayerGroupInfo;
 import org.geoserver.catalog.LayerInfo;
+import org.geoserver.config.GeoServer;
+import org.geoserver.config.GeoServerInfo;
 import org.geoserver.data.test.MockData;
 import org.geoserver.data.test.SystemTestData;
 import org.geoserver.ogcapi.APIException;
@@ -412,6 +414,45 @@ public class DatasetMapTest extends MapsTestSupport {
         Document document = getAsJSoup("ogc/maps/v1/collections/cite:Lakes/map?f=text/html");
         assertEquals(0, document.select("#selectedCollections").size());
         assertEquals(0, document.select("#candidateCollections").size());
+    }
+
+    @Test
+    public void testHTMLPreviewMapURL() throws Exception {
+        assertEquals(
+                "http://localhost:8080/geoserver/ogc/maps/v1/collections/cite:Lakes/map",
+                getAsJSoup("ogc/maps/v1/collections/cite:Lakes/map?f=text/html")
+                        .select("#url")
+                        .val());
+        assertEquals(
+                "http://localhost:8080/geoserver/cite/ogc/maps/v1/map",
+                getAsJSoup("cite/ogc/maps/v1/map?f=text/html").select("#url").val());
+    }
+
+    @Test
+    public void testHTMLPreviewMapURLWithProxyBase() throws Exception {
+        GeoServer gs = getGeoServer();
+        GeoServerInfo info = gs.getGlobal();
+        info.getSettings().setProxyBaseUrl("http://testHost/geoserver");
+        gs.save(info);
+        try {
+            assertEquals(
+                    "http://testHost/geoserver/ogc/maps/v1/collections/cite:Lakes/map",
+                    getAsJSoup("ogc/maps/v1/collections/cite:Lakes/map?f=text/html")
+                            .select("#url")
+                            .val());
+            assertEquals(
+                    "http://testHost/geoserver/ogc/maps/v1/map",
+                    getAsJSoup("ogc/maps/v1/map?f=text/html").select("#url").val());
+            assertEquals(
+                    "http://testHost/geoserver/cite/ogc/maps/v1/map",
+                    getAsJSoup("cite/ogc/maps/v1/map?f=text/html")
+                            .select("#url")
+                            .val());
+        } finally {
+            info = gs.getGlobal();
+            info.getSettings().setProxyBaseUrl(null);
+            gs.save(info);
+        }
     }
 
     /** The HTML landing page links the dataset map preview, and stops doing so when the class is disabled. */

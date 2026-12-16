@@ -94,7 +94,7 @@
     <!-- ================================ -->
     <!-- Project version management       -->
     <!-- ================================ -->
-    <revision>3.0.3-SNAPSHOT</revision>
+    <revision>3.0.4-SNAPSHOT</revision>
     <gt.version>35.3-SNAPSHOT</gt.version>
     <gwc.version>2.0.3-SNAPSHOT</gwc.version>
     <!-- -8<- [start:bom-versions] -->

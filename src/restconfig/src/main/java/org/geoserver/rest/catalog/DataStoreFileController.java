@@ -25,6 +25,7 @@ import org.geoserver.catalog.DataStoreInfo;
 import org.geoserver.catalog.FeatureTypeInfo;
 import org.geoserver.catalog.LayerInfo;
 import org.geoserver.catalog.NamespaceInfo;
+import org.geoserver.catalog.WorkspaceInfo;
 import org.geoserver.platform.GeoServerExtensions;
 import org.geoserver.platform.resource.Paths;
 import org.geoserver.platform.resource.Resource;
@@ -159,6 +160,7 @@ public class DataStoreFileController extends AbstractStoreUploadController {
             HttpServletResponse response)
             throws IOException {
 
+        WorkspaceInfo workspace = getExistingWorkspace(workspaceName);
         response.setStatus(HttpStatus.ACCEPTED.value());
 
         // does the target datastore already exist?
@@ -188,7 +190,7 @@ public class DataStoreFileController extends AbstractStoreUploadController {
 
         // create a builder to help build catalog objects
         CatalogBuilder builder = new CatalogBuilder(catalog);
-        builder.setWorkspace(catalog.getWorkspaceByName(workspaceName));
+        builder.setWorkspace(workspace);
 
         // set the namespace uri
         NamespaceInfo namespace = catalog.getNamespaceByPrefix(workspaceName);

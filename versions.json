@@ -1,7 +1,7 @@
 {
   "source_note": "The version feed is a static file on GitHub, delivered directly (raw.githubusercontent.com) or through the public jsDelivr content delivery network (cdn.jsdelivr.net). The GeoServer team does not run these hosts and receives no request logs at all. We cannot see which GeoServer versions are running. This module sends nothing about your server. However, the feed hosts can see the public IP address of your server making the request.",
   "schema_version": 1,
-  "generated": "2026-12-15T23:28:00Z",
+  "generated": "2026-12-16T11:54:12Z",
   "main": {
     "series": "3.1.x",
     "version": "3.1.0-SNAPSHOT"
@@ -13,14 +13,14 @@
       "latest_version": "3.0.3",
       "published_at": "2026-12-15T23:17:45Z",
       "release_url": "https://github.com/geoserver/geoserver/releases/tag/3.0.3",
-      "blog_url": null,
+      "blog_url": "https://geoserver.org/announcements/2026/12/16/geoserver-3-0-3-released.html",
       "security_flagged": false,
       "synchronized_release": false,
       "recent_releases": [
         {
           "version": "3.0.3",
           "published_at": "2026-12-15T23:17:45Z",
-          "blog_url": null,
+          "blog_url": "https://geoserver.org/announcements/2026/12/16/geoserver-3-0-3-released.html",
           "security_flagged": false,
           "synchronized_release": false
         },

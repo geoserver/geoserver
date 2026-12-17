@@ -8,12 +8,20 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 
+import java.util.Arrays;
+import java.util.List;
 import org.geoserver.catalog.LayerGroupInfo;
+import org.geoserver.catalog.LayerGroupInfo.Mode;
 import org.geoserver.catalog.LayerGroupVisibilityPolicy;
+import org.geoserver.catalog.PublishedInfo;
 import org.geoserver.catalog.impl.AdvertisedCatalog;
+import org.geoserver.catalog.impl.FeatureTypeInfoImpl;
+import org.geoserver.catalog.impl.LayerInfoImpl;
 import org.geoserver.ows.Dispatcher;
 import org.geoserver.ows.Request;
+import org.geoserver.security.decorators.SecuredLayerGroupInfo;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -77,5 +85,42 @@ public class AdvertisedCatalogTest extends AbstractAuthorizationTest {
         Dispatcher.REQUEST.get().setContext("topp/states");
 
         assertNotNull(sc.getLayerByName("topp:states"));
+    }
+
+    // The layer list of a secured group calls equals() even on identical layers, and catalog proxies copy collections
+    @Test
+    public void testGroupLayersNotCompared() throws Exception {
+        FeatureTypeInfoImpl resource = new FeatureTypeInfoImpl(catalog);
+        resource.setName("counted");
+        resource.setNamespace(states.getNamespace());
+        resource.setStore(states.getStore());
+        ComparisonCountingLayer layer = new ComparisonCountingLayer();
+        layer.setResource(resource);
+        LayerGroupInfo group = buildLayerGroup("countedGroup", Mode.NAMED, null, layer);
+        List<PublishedInfo> securedLayers = List.of(layer);
+        LayerGroupInfo securedGroup = new SecuredLayerGroupInfo(group, null, securedLayers, group.getStyles());
+        layerGroups = Arrays.asList(securedGroup);
+        populateCatalog();
+
+        AdvertisedCatalog sc = new AdvertisedCatalog(catalog);
+
+        assertSame(securedGroup, sc.getLayerGroupByName("countedGroup"));
+        assertEquals(0, layer.comparisons);
+    }
+
+    private static class ComparisonCountingLayer extends LayerInfoImpl {
+
+        int comparisons;
+
+        @Override
+        public boolean equals(Object obj) {
+            comparisons++;
+            return super.equals(obj);
+        }
+
+        @Override
+        public int hashCode() {
+            return super.hashCode();
+        }
     }
 }

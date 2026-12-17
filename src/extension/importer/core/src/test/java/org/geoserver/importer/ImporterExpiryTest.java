@@ -10,7 +10,6 @@ import static org.junit.Assert.assertNotEquals;
 import java.io.File;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.geoserver.data.test.SystemTestData;
-import org.geoserver.platform.GeoServerExtensions;
 import org.junit.Test;
 
 /** Tests expiration of contexts in the store */
@@ -57,9 +56,8 @@ public class ImporterExpiryTest extends ImporterTestSupport {
         // sleep a bit longer than the expiry time
         Thread.sleep(3000);
 
-        // grab the cleaner, and make it run manually
-        ImporterContextCleaner cleaner = GeoServerExtensions.bean(ImporterContextCleaner.class);
-        cleaner.run();
+        // make the cleaner run manually
+        new ImporterContextCleaner(importer).run();
 
         AtomicInteger counter = new AtomicInteger(0);
         importer.getStore().query(ic -> {

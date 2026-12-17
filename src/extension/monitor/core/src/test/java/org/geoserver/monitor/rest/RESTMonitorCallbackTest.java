@@ -6,15 +6,19 @@
 package org.geoserver.monitor.rest;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
+import org.geoserver.monitor.MemoryMonitorDAO;
 import org.geoserver.monitor.Monitor;
 import org.geoserver.monitor.RequestData;
+import org.geoserver.monitor.RequestData.Category;
 import org.geoserver.monitor.RequestDataListener;
 import org.geoserver.platform.GeoServerExtensions;
 import org.geoserver.rest.RestBaseController;
 import org.geoserver.test.GeoServerSystemTestSupport;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 public class RESTMonitorCallbackTest extends GeoServerSystemTestSupport {
@@ -52,5 +56,23 @@ public class RESTMonitorCallbackTest extends GeoServerSystemTestSupport {
         assertEquals(404, response.getStatus());
 
         assertEquals("acme:foo", data.getResources().get(1));
+    }
+
+    @Test
+    public void testTrailingSlashRequestPathInfo() throws Exception {
+        Monitor monitor = new Monitor(new MemoryMonitorDAO());
+        RESTMonitorCallback callback = new RESTMonitorCallback(monitor);
+        RequestData rd = monitor.start();
+        try {
+            // e.g. /geoserver/rest/ or /geoserver/gwc/, the path info is just "/"
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/geoserver/rest/");
+            request.setPathInfo("/");
+            callback.init(request, new MockHttpServletResponse());
+
+            assertEquals(Category.REST, rd.getCategory());
+            assertTrue(rd.getResources().isEmpty());
+        } finally {
+            monitor.complete();
+        }
     }
 }

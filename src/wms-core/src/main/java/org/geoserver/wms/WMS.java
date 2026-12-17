@@ -1942,7 +1942,14 @@ public class WMS implements ApplicationContextAware {
         if (lyr.getType() == PublishedType.VECTOR) {
             final ResourceInfo resource = lyr.getResource();
             try {
-                for (AttributeTypeInfo att : ((FeatureTypeInfo) resource).attributes()) {
+                FeatureTypeInfo featureType = (FeatureTypeInfo) resource;
+                // use the resource pool cached answer, this is called for every layer on each capabilities request
+                // and loading the attributes again would connect to the data store
+                Catalog catalog = featureType.getCatalog();
+                if (catalog != null) {
+                    return catalog.getResourcePool().hasGeometry(featureType);
+                }
+                for (AttributeTypeInfo att : featureType.attributes()) {
                     if (att.getBinding() != null && Geometry.class.isAssignableFrom(att.getBinding())) {
                         return true;
                     }

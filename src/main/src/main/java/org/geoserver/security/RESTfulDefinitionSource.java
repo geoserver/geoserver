@@ -20,6 +20,9 @@ import org.geoserver.security.impl.RESTAccessRuleDAO;
 import org.geotools.util.logging.Logging;
 import org.springframework.security.access.ConfigAttribute;
 import org.springframework.security.access.SecurityConfig;
+import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.web.access.intercept.FilterInvocationSecurityMetadataSource;
 import org.springframework.security.web.util.UrlUtils;
 import org.springframework.util.StringUtils;
@@ -60,6 +63,29 @@ public class RESTfulDefinitionSource implements FilterInvocationSecurityMetadata
 
     public Collection<ConfigAttribute> lookupAttributes(String url, String method) {
         return delegate().lookupAttributes(cleanURL(url), method);
+    }
+
+    /** Applies the decision made by GeoServerSecurityInterceptorFilter to a request for the url. */
+    public boolean isAllowed(Authentication user, String url, String method) {
+        Collection<ConfigAttribute> attributes = lookupAttributes(url, method);
+        if (attributes == null || user == null) {
+            return false;
+        }
+        boolean authenticated = !new AuthenticationTrustResolverImpl().isAnonymous(user);
+        for (ConfigAttribute attribute : attributes) {
+            String rule = attribute.getAttribute();
+            if ("IS_AUTHENTICATED_ANONYMOUSLY".equals(rule)
+                    || (authenticated
+                            && ("IS_AUTHENTICATED_FULLY".equals(rule) || "IS_AUTHENTICATED_REMEMBERED".equals(rule)))) {
+                return true;
+            }
+            for (GrantedAuthority authority : user.getAuthorities()) {
+                if (authority.getAuthority().equals(rule)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @Override

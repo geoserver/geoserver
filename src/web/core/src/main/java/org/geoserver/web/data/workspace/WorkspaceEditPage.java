@@ -32,6 +32,7 @@ import org.apache.wicket.markup.html.form.DropDownChoice;
 import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.markup.html.form.FormComponentPanel;
 import org.apache.wicket.markup.html.form.SubmitLink;
+import org.apache.wicket.markup.html.form.TextArea;
 import org.apache.wicket.markup.html.form.TextField;
 import org.apache.wicket.markup.html.image.ContextImage;
 import org.apache.wicket.markup.html.link.Link;
@@ -53,6 +54,7 @@ import org.geoserver.catalog.NamespaceInfo;
 import org.geoserver.catalog.WorkspaceInfo;
 import org.geoserver.config.ContactInfo;
 import org.geoserver.config.GeoServer;
+import org.geoserver.config.NumberOfDecimals;
 import org.geoserver.config.ServiceInfo;
 import org.geoserver.config.SettingsInfo;
 import org.geoserver.config.impl.ServiceInfoImpl;
@@ -71,6 +73,7 @@ import org.geoserver.web.security.AccessDataRulePanel;
 import org.geoserver.web.security.DataAccessRuleInfo;
 import org.geoserver.web.services.BaseServiceAdminPage;
 import org.geoserver.web.services.ServiceMenuPageInfo;
+import org.geoserver.web.util.MetadataMapModel;
 import org.geoserver.web.wicket.CachingImage;
 import org.geoserver.web.wicket.GeoServerDialog;
 import org.geoserver.web.wicket.GsIcon;
@@ -512,6 +515,10 @@ public class WorkspaceEditPage extends GeoServerSecuredPage {
             otherSettingsPanel.add(new CheckBox("verboseExceptions"));
             otherSettingsPanel.add(new CheckBox("localWorkspaceIncludesPrefix"));
             otherSettingsPanel.add(new TextField<Integer>("numDecimals").add(RangeValidator.minimum(0)));
+            otherSettingsPanel.add(new TextArea<>(
+                    "numDecimalsOverride",
+                    new MetadataMapModel<>(
+                            new PropertyModel<>(set.model, "metadata"), NumberOfDecimals.OVERRIDE, String.class)));
             otherSettingsPanel.add(new DropDownChoice<>("charset", GlobalSettingsPage.AVAILABLE_CHARSETS));
             // Formerly provided a new UrlValidator(), but removed with placeholder compatibility
             otherSettingsPanel.add(new TextField<>("proxyBaseUrl"));

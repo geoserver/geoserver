@@ -19,6 +19,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.geoserver.catalog.FeatureTypeInfo;
 import org.geoserver.config.GeoServer;
+import org.geoserver.config.NumberOfDecimals;
 import org.geoserver.ogcapi.APIRequestInfo;
 import org.geoserver.ogcapi.AbstractCollectionDocument;
 import org.geoserver.ogcapi.CollectionExtents;
@@ -64,7 +65,7 @@ public class CollectionDocument extends AbstractCollectionDocument<FeatureTypeIn
         // Prepare a lat/lon bounding box adhering to the GeoServer configured number of decimal
         // places for text output
         ReferencedEnvelope bbox = featureType.getLatLonBoundingBox();
-        int numDecimals = geoServer.getSettings().getNumDecimals();
+        int numDecimals = NumberOfDecimals.getNumDecimals(geoServer.getSettings(), bbox.getCoordinateReferenceSystem());
         ReferencedEnvelope roundedOutBounds = roundLonLatBbox(bbox, numDecimals);
 
         setExtent(new CollectionExtents(roundedOutBounds, timeExtent));

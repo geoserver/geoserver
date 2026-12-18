@@ -17,6 +17,7 @@ import org.geoserver.catalog.StyleInfo;
 import org.geoserver.catalog.WorkspaceInfo;
 import org.geoserver.rat.CoverageRATs;
 import org.geoserver.rat.RasterAttributeTable;
+import org.geoserver.rat.TooManyColorsException;
 import org.geoserver.rest.ResourceNotFoundException;
 import org.geoserver.rest.RestBaseController;
 import org.geoserver.rest.RestException;
@@ -129,7 +130,12 @@ public class PAMController extends AbstractCatalogController {
                     HttpStatus.BAD_REQUEST);
         }
 
-        Style style = rat.classify(classification);
+        Style style;
+        try {
+            style = rat.classify(classification);
+        } catch (TooManyColorsException e) {
+            throw new RestException(e.getMessage(), HttpStatus.BAD_REQUEST);
+        }
 
         if (styleName == null) {
             styleName = ratSupport.getDefaultStyleName(band, classification);

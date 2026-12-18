@@ -34,6 +34,7 @@ import org.geoserver.catalog.LayerInfo;
 import org.geoserver.catalog.StyleInfo;
 import org.geoserver.rat.CoverageRATs;
 import org.geoserver.rat.RasterAttributeTable;
+import org.geoserver.rat.TooManyColorsException;
 import org.geoserver.web.GeoServerApplication;
 import org.geoserver.web.GeoServerBasePage;
 import org.geoserver.web.publish.PublishedConfigurationPanel;
@@ -167,7 +168,13 @@ public class RasterAttributeTableConfig extends PublishedConfigurationPanel<Laye
             error("No classification selected");
             return;
         }
-        Style style = rat.classify(classification);
+        Style style;
+        try {
+            style = rat.classify(classification);
+        } catch (TooManyColorsException e) {
+            error(e.getMessage());
+            return;
+        }
         if (style != null) {
             try {
                 StyleInfo si = rats.saveStyle(style, name);

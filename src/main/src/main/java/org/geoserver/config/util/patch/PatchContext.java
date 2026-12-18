@@ -96,6 +96,24 @@ public final class PatchContext {
         }
     }
 
+    /**
+     * Copy policy for payloads pre-filled from the stored object, which copies like {@link PatchCopyPolicy} and merges
+     * nested objects of the configured types like {@link PatchMergeCopyPolicy}.
+     */
+    private static class PatchCopyMergePolicy extends PatchCopyPolicy {
+
+        private final PatchMergeCopyPolicy merge;
+
+        PatchCopyMergePolicy(Class<?>... mergeTypes) {
+            this.merge = new PatchMergeCopyPolicy(mergeTypes);
+        }
+
+        @Override
+        public Object mapValue(String propertyName, Object source, Object target, Object newValue) {
+            return merge.mapValue(propertyName, source, target, newValue);
+        }
+    }
+
     public static final PropertyCopyPolicy PATCH_COPY_POLICY = new PatchCopyPolicy();
 
     private static final ThreadLocal<PatchContext> TL = new ThreadLocal<>();
@@ -164,6 +182,17 @@ public final class PatchContext {
      */
     public static PropertyCopyPolicy getCopyPolicy() {
         return PatchContext.isActive() ? PatchContext.PATCH_COPY_POLICY : PropertyCopyPolicy.DEFAULT_POLICY;
+    }
+
+    /**
+     * Returns the copy policy for a REST PUT whose payload was pre-filled from the stored object: copies non-null
+     * values, or explicitly set to null, and merges nested objects of the given types property by property.
+     *
+     * @param mergeTypes the types of nested objects to merge into the existing ones, rather than replace
+     * @return the merge policy if a patch context is active, {@link PropertyCopyPolicy#DEFAULT_POLICY} otherwise
+     */
+    public static PropertyCopyPolicy getCopyPolicy(Class<?>... mergeTypes) {
+        return PatchContext.isActive() ? new PatchCopyMergePolicy(mergeTypes) : PropertyCopyPolicy.DEFAULT_POLICY;
     }
 
     /**

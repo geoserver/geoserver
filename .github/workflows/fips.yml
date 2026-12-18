@@ -38,20 +38,16 @@ jobs:
       uses: stCarolas/setup-maven@v5.1
       with:
         maven-version: 3.9.16
-    - name: Maven repository caching
-      uses: actions/cache@v6
+    - name: Restore Maven repository cache
+      uses: actions/cache/restore@v6
       with:
         path: ~/.m2/repository
-        # Own key: this build resolves the FIPS BouncyCastle line, which the other jobs must not
-        # pick up from a shared cache.
-        key: gs-fips-${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+        key: gs-maven-${{ github.base_ref }}
         restore-keys: |
-          gs-fips-${{ runner.os }}-maven-
+          gs-maven-${{ github.base_ref }}-
+          gs-maven-main-
+        enableCrossOsArchive: true
     - name: Build with Maven in FIPS mode
       run: |
         mvn --version
         mvn -B -ntp -U -T1C -fae -Prelease,fips,fips-test -f src/pom.xml clean install
-    - name: Remove SNAPSHOT jars from repository
-      if: always()
-      run: |
-        find ~/.m2/repository -name "*SNAPSHOT*" -type d | xargs rm -rf {}

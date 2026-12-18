@@ -34,13 +34,15 @@ jobs:
         uses: stCarolas/setup-maven@v5.1
         with:
           maven-version: 3.9.16
-      - name: Maven repository caching
-        uses: actions/cache@v6
+      - name: Restore Maven repository cache
+        uses: actions/cache/restore@v6
         with:
           path: ~/.m2/repository
-          key: gs-${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          key: gs-maven-${{ github.base_ref }}
           restore-keys: |
-            gs-${{ runner.os }}-maven-
+            gs-maven-${{ github.base_ref }}-
+            gs-maven-main-
+          enableCrossOsArchive: true
 
       - name: Build geoserver.war
         working-directory: build/cite

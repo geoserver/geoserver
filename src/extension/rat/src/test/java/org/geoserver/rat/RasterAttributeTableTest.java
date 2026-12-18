@@ -8,16 +8,23 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.lessThanOrEqualTo;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import it.geosolutions.imageio.pam.PAMDataset;
+import it.geosolutions.imageio.pam.PAMDataset.PAMRasterBand.FieldType;
+import it.geosolutions.imageio.pam.PAMDataset.PAMRasterBand.FieldUsage;
 import it.geosolutions.imageio.pam.PAMParser;
 import java.awt.Color;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -36,13 +43,21 @@ import org.geotools.util.logging.Logging;
 import org.geotools.xml.styling.SLDTransformer;
 import org.hamcrest.CoreMatchers;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 public class RasterAttributeTableTest {
 
     static final Logger LOGGER = Logging.getLogger(RasterAttributeTableTest.class);
 
     private static final double EPS = 1e-6;
+
+    /** One more distinct color than a color map can have. */
+    public static final int TOO_MANY_COLORS = RasterAttributeTable.MAX_EXTENDED_COLORS + 1;
+
     PAMParser pamParser = new PAMParser();
+
+    @org.junit.Rule
+    public TemporaryFolder temp = new TemporaryFolder();
 
     PAMDataset getDataset(String name) throws IOException {
         File file = new File("./src/test/resources/org/geoserver/rat/" + name);
@@ -325,5 +340,84 @@ public class RasterAttributeTableTest {
         assertColorMapEntry(entries[1], "false", 54603, "#EA1F1F", 1);
         assertColorMapEntry(entries[2], "true", 61001, "#4ECDCD", 1);
         assertColorMapEntry(entries[3], "false", 61004, "#EA1F1F", 1);
+    }
+
+    private RasterAttributeTable valueTable(int rowCount, boolean withColors) throws IOException {
+        File file = temp.newFile();
+        Files.writeString(file.toPath(), valueTableXml(rowCount, withColors));
+        return new CoverageRATs(pamParser.parsePAM(file)).getRasterAttributeTable(0);
+    }
+
+    /**
+     * Builds a PAM dataset with one row per pixel value i, from 0 to rowCount - 1. The "name" column holds "c" + i, so
+     * each row is a class of its own. With colors, the red, green and blue columns hold the three bytes of i, so each
+     * row also has a color of its own.
+     */
+    public static String valueTableXml(int rowCount, boolean withColors) {
+        StringBuilder xml = new StringBuilder("<PAMDataset><PAMRasterBand band=\"1\"><GDALRasterAttributeTable>");
+        xml.append(field(0, "value", FieldType.Integer, FieldUsage.MinMax));
+        xml.append(field(1, "name", FieldType.String, FieldUsage.Name));
+        if (withColors) {
+            xml.append(field(2, "red", FieldType.Integer, FieldUsage.Red));
+            xml.append(field(3, "green", FieldType.Integer, FieldUsage.Green));
+            xml.append(field(4, "blue", FieldType.Integer, FieldUsage.Blue));
+        }
+        for (int i = 0; i < rowCount; i++) {
+            String colors =
+                    withColors ? "<F>%d</F><F>%d</F><F>%d</F>".formatted(i >> 16 & 0xFF, i >> 8 & 0xFF, i & 0xFF) : "";
+            xml.append("<Row index=\"%d\"><F>%d</F><F>c%d</F>%s</Row>".formatted(i, i, i, colors));
+        }
+        xml.append("</GDALRasterAttributeTable></PAMRasterBand></PAMDataset>");
+        return xml.toString();
+    }
+
+    /** A field definition. The PAM file stores type and usage as GDAL codes, which the enum order follows. */
+    private static String field(int index, String name, FieldType type, FieldUsage usage) {
+        return "<FieldDefn index=\"%d\"><Name>%s</Name><Type>%d</Type><Usage>%d</Usage></FieldDefn>"
+                .formatted(index, name, type.ordinal(), usage.ordinal());
+    }
+
+    @Test
+    public void testReuseColorsAboveLimit() throws Exception {
+        int classCount = RasterAttributeTable.MAX_EXTENDED_COLORS + 1;
+        RasterAttributeTable rat = valueTable(classCount, false);
+        ColorMap cm = getColorMap(rat, "name", 0);
+
+        assertEquals(ColorMap.TYPE_VALUES, cm.getType());
+        assertTrue(cm.getExtendedColors());
+        ColorMapEntry[] entries = cm.getColorMapEntries();
+        assertEquals(classCount, entries.length);
+        for (int i = 0; i < classCount; i++) {
+            assertEquals("c" + i, entries[i].getLabel());
+        }
+        Color[] colors = colors(cm);
+        assertThat(Arrays.stream(colors).distinct().count(), lessThanOrEqualTo((long)
+                RasterAttributeTable.MAX_EXTENDED_COLORS));
+        // colors go to the classes in label order, the class past the limit takes the first color again
+        List<String> labels =
+                Arrays.stream(entries).map(e -> e.getLabel()).sorted().toList();
+        int firstIdx = Integer.parseInt(labels.get(0).substring(1));
+        int reusedIdx = Integer.parseInt(
+                labels.get(RasterAttributeTable.MAX_EXTENDED_COLORS).substring(1));
+        assertEquals(colors[firstIdx], colors[reusedIdx]);
+        // same table, same style
+        assertArrayEquals(colors, colors(getColorMap(rat, "name", 0)));
+    }
+
+    @Test
+    public void testTableColorsAboveLimit() throws Exception {
+        RasterAttributeTable rat = valueTable(TOO_MANY_COLORS, true);
+
+        TooManyColorsException e = assertThrows(TooManyColorsException.class, () -> rat.classify("name"));
+        assertEquals(
+                "Cannot use the colors of the raster attribute table for column name: it has 32767 distinct colors,"
+                        + " more than the 32766 a color map can carry",
+                e.getMessage());
+    }
+
+    private static Color[] colors(ColorMap cm) {
+        return Arrays.stream(cm.getColorMapEntries())
+                .map(e -> e.getColor().evaluate(null, Color.class))
+                .toArray(Color[]::new);
     }
 }

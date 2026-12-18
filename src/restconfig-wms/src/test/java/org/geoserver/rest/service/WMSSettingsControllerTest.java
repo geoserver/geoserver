@@ -18,9 +18,11 @@ import java.util.Locale;
 import javax.xml.transform.Transformer;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
+import org.geoserver.catalog.MetadataLinkInfo;
 import org.geoserver.config.GeoServer;
 import org.geoserver.rest.catalog.CatalogRESTTestSupport;
 import org.geoserver.wms.WMSInfo;
+import org.geoserver.wms.WatermarkInfo;
 import org.geotools.util.GrowableInternationalString;
 import org.geotools.xml.XMLUtils;
 import org.junit.After;
@@ -149,6 +151,50 @@ public class WMSSettingsControllerTest extends CatalogRESTTestSupport {
         assertXpathEvaluatesTo("WMS", "/wms/name", dom);
         i = geoServer.getService(WMSInfo.class);
         assertTrue(i.isEnabled());
+    }
+
+    @Test
+    public void testPutPartialWatermark() throws Exception {
+        GeoServer geoServer = getGeoServer();
+        WMSInfo i = geoServer.getService(WMSInfo.class);
+        WatermarkInfo watermark = i.getWatermark();
+        watermark.setEnabled(true);
+        watermark.setPosition(WatermarkInfo.Position.TOP_LEFT);
+        watermark.setTransparency(50);
+        watermark.setURL("http://example.com/logo.png");
+        geoServer.save(i);
+
+        String xml = "<wms><id>wms</id><watermark><url>http://example.com/new.png</url></watermark></wms>";
+        MockHttpServletResponse response = putAsServletResponse(ROOT_PATH + "/services/wms/settings", xml, "text/xml");
+        assertEquals(200, response.getStatus());
+
+        watermark = geoServer.getService(WMSInfo.class).getWatermark();
+        assertEquals("http://example.com/new.png", watermark.getURL());
+        assertTrue(watermark.isEnabled());
+        assertEquals(WatermarkInfo.Position.TOP_LEFT, watermark.getPosition());
+        assertEquals(50, watermark.getTransparency());
+    }
+
+    @Test
+    public void testPutPartialMetadataLink() throws Exception {
+        GeoServer geoServer = getGeoServer();
+        WMSInfo i = geoServer.getService(WMSInfo.class);
+        MetadataLinkInfo link = getCatalog().getFactory().createMetadataLink();
+        link.setType("text/xml");
+        link.setMetadataType("ISO19115:2003");
+        link.setContent("http://example.com/metadata.xml");
+        i.setMetadataLink(link);
+        geoServer.save(i);
+
+        String xml =
+                "<wms><id>wms</id><metadataLink><content>http://example.com/new.xml</content></metadataLink></wms>";
+        MockHttpServletResponse response = putAsServletResponse(ROOT_PATH + "/services/wms/settings", xml, "text/xml");
+        assertEquals(200, response.getStatus());
+
+        link = geoServer.getService(WMSInfo.class).getMetadataLink();
+        assertEquals("http://example.com/new.xml", link.getContent());
+        assertEquals("text/xml", link.getType());
+        assertEquals("ISO19115:2003", link.getMetadataType());
     }
 
     @Test

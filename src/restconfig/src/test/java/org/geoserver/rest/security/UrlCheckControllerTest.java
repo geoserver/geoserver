@@ -287,6 +287,20 @@ public class UrlCheckControllerTest extends SecurityRESTTestSupport {
     }
 
     @Test
+    public void testPutPartialKeepsEnabled() throws Exception {
+        String editCheckJson = "{\"regexUrlCheck\": {\"description\": \"new description\"}}";
+
+        String requestPath = ROOT_PATH + "/urlchecks/check1";
+        MockHttpServletResponse response = putAsServletResponse(requestPath, editCheckJson, APPLICATION_JSON_VALUE);
+
+        assertEquals(200, response.getStatus());
+
+        AbstractURLCheck check = urlCheckDao.getCheckByName("check1");
+        assertEquals("new description", check.getDescription());
+        assertTrue(check.isEnabled());
+    }
+
+    @Test
     public void testPutUnknown() throws Exception {
 
         String checkName = "unknown";
@@ -324,7 +338,7 @@ public class UrlCheckControllerTest extends SecurityRESTTestSupport {
         AbstractURLCheck check = urlCheckDao.getCheckByName("check1");
         assertEquals("check1", check.getName());
         assertEquals("regex check 1", check.getDescription());
-        assertFalse(check.isEnabled());
+        assertTrue(check.isEnabled());
         assertEquals("check1://.*", check.getConfiguration());
     }
 

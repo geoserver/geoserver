@@ -482,8 +482,12 @@ public class FeatureTypeController extends AbstractCatalogController {
                 String featuretype = uriTemplateVars.get("featureTypeName");
                 String datastore = uriTemplateVars.get("storeName");
 
-                if (workspace == null || datastore == null || featuretype == null) {
+                if (workspace == null || featuretype == null) {
                     return null;
+                }
+                if (datastore == null) {
+                    NamespaceInfo ns = catalog.getNamespaceByPrefix(workspace);
+                    return ns == null ? null : catalog.getFeatureTypeByName(ns, featuretype);
                 }
                 DataStoreInfo ds = catalog.getDataStoreByName(workspace, datastore);
                 if (ds == null) {

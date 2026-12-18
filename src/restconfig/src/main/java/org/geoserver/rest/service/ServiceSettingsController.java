@@ -7,6 +7,7 @@ package org.geoserver.rest.service;
 
 import freemarker.template.ObjectWrapper;
 import java.util.Collections;
+import org.geoserver.catalog.MetadataLinkInfo;
 import org.geoserver.catalog.WorkspaceInfo;
 import org.geoserver.config.GeoServer;
 import org.geoserver.config.ServiceInfo;
@@ -29,10 +30,18 @@ import org.springframework.web.bind.annotation.PathVariable;
 public abstract class ServiceSettingsController<T extends ServiceInfo> extends AbstractGeoServerController {
     private Class<T> clazz;
 
+    private Class<?>[] mergeTypes;
+
     @Autowired
     public ServiceSettingsController(@Qualifier("geoServer") GeoServer geoServer, Class<T> clazz) {
+        this(geoServer, clazz, MetadataLinkInfo.class);
+    }
+
+    /** @param mergeTypes nested types merged into the stored service on PUT, rather than replaced */
+    protected ServiceSettingsController(GeoServer geoServer, Class<T> clazz, Class<?>... mergeTypes) {
         super(geoServer);
         this.clazz = clazz;
+        this.mergeTypes = mergeTypes;
     }
 
     @GetMapping(
@@ -69,7 +78,7 @@ public abstract class ServiceSettingsController<T extends ServiceInfo> extends A
             originalInfo = geoServer.getService(clazz);
         }
         if (originalInfo != null) {
-            PropertyCopyPolicy policy = PatchContext.getCopyPolicy();
+            PropertyCopyPolicy policy = PatchContext.getCopyPolicy(mergeTypes);
             OwsUtils.copy(info, originalInfo, clazz, policy);
             geoServer.save(originalInfo);
         } else {

@@ -27,15 +27,18 @@ import it.geosolutions.imageio.pam.PAMDataset.PAMRasterBand.GDALRasterAttributeT
 import it.geosolutions.imageio.pam.PAMDataset.PAMRasterBand.Row;
 import java.awt.Color;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import org.geoserver.wms.featureinfo.RasterLayerIdentifier;
 import org.geotools.api.style.ColorMap;
+import org.geotools.api.style.RasterSymbolizer;
 import org.geotools.api.style.Style;
 import org.geotools.brewer.styling.builder.ColorMapBuilder;
 import org.geotools.brewer.styling.builder.ColorMapEntryBuilder;
@@ -46,8 +49,17 @@ import org.geotools.util.ConverterFactory;
 import org.geotools.util.Converters;
 import org.geotools.util.SuppressFBWarnings;
 import org.geotools.util.factory.Hints;
+import org.geotools.util.logging.Logging;
 
 public abstract class RasterAttributeTable {
+
+    private static final Logger LOGGER = Logging.getLogger(RasterAttributeTable.class);
+
+    /**
+     * Most distinct colors an extended color map can have: 65,536 palette indexes, minus one for gaps and one for
+     * preserved values (see GeoTools SLDColorMapBuilder.maxEntryColors()).
+     */
+    static final int MAX_EXTENDED_COLORS = 65534;
 
     private static final Hints SAFE = new Hints(ConverterFactory.SAFE_CONVERSION, true);
 
@@ -129,7 +141,32 @@ public abstract class RasterAttributeTable {
 
         raster.option(RasterLayerIdentifier.INCLUDE_RAT, "true");
 
-        return sb.build();
+        Style style = sb.build();
+        if (hasSingleColors) {
+            RasterSymbolizer symbolizer = (RasterSymbolizer) style.featureTypeStyles()
+                    .get(0)
+                    .rules()
+                    .get(0)
+                    .symbolizers()
+                    .get(0);
+            checkTableColorCount(symbolizer.getColorMap(), fieldName);
+        }
+        return style;
+    }
+
+    /**
+     * Refuses table colors that do not fit in an extended palette. Generated colors need no check, as
+     * {@link #getUniqueValuesColorMap(int, String)} reuses them to stay within the limit.
+     */
+    private static void checkTableColorCount(ColorMap colorMap, String fieldName) {
+        long colorCount = Arrays.stream(colorMap.getColorMapEntries())
+                .map(e -> e.getColor().evaluate(null, Color.class))
+                .distinct()
+                .count();
+        if (colorCount > MAX_EXTENDED_COLORS)
+            throw new TooManyColorsException("Cannot use the colors of the raster attribute table for column "
+                    + fieldName + ": it has " + colorCount + " distinct colors, more than the "
+                    + MAX_EXTENDED_COLORS + " a color map can carry");
     }
 
     protected abstract void buildUniqueValuesColorMap(ColorMapBuilder colorMapBuilder, String fieldName);
@@ -184,7 +221,7 @@ public abstract class RasterAttributeTable {
         protected void buildUniqueValuesColorMap(ColorMapBuilder cmb, String fieldName) {
             int fieldIdx = getClassificationIndex(fieldName);
             cmb.type(ColorMap.TYPE_VALUES);
-            Map<String, Color> colorMap = getUniqueValuesColorMap(fieldIdx);
+            Map<String, Color> colorMap = getUniqueValuesColorMap(fieldIdx, fieldName);
             rows.forEach(row -> rowToColorMapEntry(fieldIdx, cmb, row, colorMap));
         }
 
@@ -226,16 +263,24 @@ public abstract class RasterAttributeTable {
         }
     }
 
-    protected Map<String, Color> getUniqueValuesColorMap(int fieldIdx) {
+    /**
+     * Assigns a color to each distinct value of the field. Above {@link #MAX_EXTENDED_COLORS} values the colors are
+     * reused restarting from 0, so that the map can still render.
+     */
+    protected Map<String, Color> getUniqueValuesColorMap(int fieldIdx, String fieldName) {
         List<String> uniqueValues = rows.stream()
                 .map(r -> r.getF().get(fieldIdx))
                 .distinct()
                 .sorted()
                 .collect(Collectors.toList());
         Map<String, Color> colorMap = new LinkedHashMap<>();
-        List<Color> colors = randomColors(uniqueValues.size());
+        if (uniqueValues.size() > MAX_EXTENDED_COLORS)
+            LOGGER.fine("Column " + fieldName + " has " + uniqueValues.size() + " classes, more than the "
+                    + MAX_EXTENDED_COLORS + " colors allowed, reusing colors");
+        int colorCount = Math.min(uniqueValues.size(), MAX_EXTENDED_COLORS);
+        List<Color> colors = randomColors(colorCount);
         for (int i = 0; i < uniqueValues.size(); i++) {
-            colorMap.put(uniqueValues.get(i), colors.get(i));
+            colorMap.put(uniqueValues.get(i), colors.get(i % colorCount));
         }
         return colorMap;
     }
@@ -265,7 +310,7 @@ public abstract class RasterAttributeTable {
         protected void buildUniqueValuesColorMap(ColorMapBuilder cmb, String fieldName) {
             int fieldIdx = getClassificationIndex(fieldName);
             cmb.type(ColorMap.TYPE_INTERVALS);
-            Map<String, Color> colors = getUniqueValuesColorMap(fieldIdx);
+            Map<String, Color> colors = getUniqueValuesColorMap(fieldIdx, fieldName);
             Double lastMax = null;
             for (int i = 0; i < rows.size(); i++) {
                 Row row = rows.get(i);

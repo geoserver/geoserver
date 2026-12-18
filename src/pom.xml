@@ -135,7 +135,6 @@
     <bc.fips.pkix.version>2.1.10</bc.fips.pkix.version>
     <hibernate-version>7.4.18.Final</hibernate-version>
     <httpcore.version>4.4.16</httpcore.version>
-    <httpclient.version>5.7</httpclient.version>
     <jacoco.version>0.8.14</jacoco.version>
     <jasypt.version>1.9.3</jasypt.version>
     <javac.version>9+181-r4173-1</javac.version>
@@ -663,16 +662,7 @@
         <artifactId>commons-codec</artifactId>
         <version>1.23.0</version>
       </dependency>
-      <dependency>
-        <groupId>org.apache.httpcomponents.client5</groupId>
-        <artifactId>httpclient5</artifactId>
-        <version>${httpclient.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.apache.httpcomponents.client5</groupId>
-        <artifactId>httpclient5-cache</artifactId>
-        <version>${httpclient.version}</version>
-      </dependency>
+      <!--  groupId org.apache.httpcomponents.client5 should be managed in the GeoTools gt-platform-dependencies pom -->
       <!-- single asm version, shared by parboiled (css) and clickhouse-jdbc (dggs) -->
       <dependency>
         <groupId>org.ow2.asm</groupId>

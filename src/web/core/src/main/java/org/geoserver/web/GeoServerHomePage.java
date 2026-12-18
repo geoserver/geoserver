@@ -137,8 +137,6 @@ public class GeoServerHomePage extends GeoServerBasePage implements GeoServerUnl
     public GeoServerHomePage(PageParameters parameters) {
         super(parameters);
         homeInit();
-        // no longer needed at this point, clear it
-        this.selection = null;
     }
 
     @Override
@@ -252,6 +250,8 @@ public class GeoServerHomePage extends GeoServerBasePage implements GeoServerUnl
         // set the description now, not going to change during page lifecycle, so that we can
         // then release the selection (it holds onto non-serializable objects)
         this.description = Optional.ofNullable(selection.getDescription()).orElse("");
+        // cleared here for both constructors, Wicket uses the no-arg one for requests without parameters
+        this.selection = null;
     }
 
     /**

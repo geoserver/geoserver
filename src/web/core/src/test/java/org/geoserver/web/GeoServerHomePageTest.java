@@ -14,15 +14,22 @@ import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.io.IOException;
+import java.io.ObjectOutputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import org.apache.wicket.Component;
 import org.apache.wicket.Page;
+import org.apache.wicket.core.util.objects.checker.AbstractObjectChecker;
+import org.apache.wicket.core.util.objects.checker.CheckingObjectOutputStream;
+import org.apache.wicket.core.util.objects.checker.IObjectChecker;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.form.TextField;
 import org.apache.wicket.model.StringResourceModel;
+import org.apache.wicket.request.mapper.parameter.PageParameters;
 import org.apache.wicket.util.tester.FormTester;
 import org.geoserver.catalog.PublishedInfo;
 import org.geoserver.catalog.WorkspaceInfo;
@@ -293,6 +300,36 @@ public class GeoServerHomePageTest extends GeoServerWicketTestSupport {
         tester.startPage(GeoServerHomePage.class);
         tester.assertComponent("chooser:form:workspace:select", Select2DropDownChoice.class);
         tester.assertComponent("chooser:form:layer:select", Select2DropDownChoice.class);
+    }
+
+    @Test
+    public void testCatalogListsReleased() throws Exception {
+        HomePageSelection.MODE = HomePageSelection.SelectionMode.AUTOMATIC;
+        HomePageSelection.HOME_PAGE_TIMEOUT = 1000 * 60 * 60 * 24; // basically no time limit
+
+        // text fields above the bound, dropdowns below it
+        for (int maxItems : new int[] {1, Integer.MAX_VALUE}) {
+            HomePageSelection.HOME_PAGE_MAX_ITEMS = maxItems;
+            // no parameters, as a plain GET /web/, uses the no-arg constructor
+            assertCatalogListsReleased(tester.startPage(GeoServerHomePage.class));
+            assertCatalogListsReleased(tester.startPage(GeoServerHomePage.class, new PageParameters()));
+        }
+    }
+
+    /** Fails if the page still holds its selection, or if a catalog loader is reachable from the page. */
+    private static void assertCatalogListsReleased(GeoServerHomePage page) throws IOException {
+        assertNull(page.selection);
+        IObjectChecker noLoaders = new AbstractObjectChecker() {
+            @Override
+            protected Result doCheck(Object object) {
+                if (object instanceof BoundedCatalogLoader) return new Result(Result.Status.FAILURE, "loader retained");
+                return Result.SUCCESS;
+            }
+        };
+        // walks the page graph as Wicket serializes it, a failure reports the reference path
+        try (ObjectOutputStream out = new CheckingObjectOutputStream(OutputStream.nullOutputStream(), noLoaders)) {
+            out.writeObject(page);
+        }
     }
 
     @Test

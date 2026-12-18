@@ -39,6 +39,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.measure.Unit;
@@ -146,6 +147,7 @@ import org.geotools.xml.DocumentFactory;
 import org.geotools.xml.XMLHandlerHints;
 import org.geotools.xml.handlers.DocumentHandler;
 import org.geotools.xsd.Schemas;
+import org.locationtech.jts.geom.Geometry;
 import org.springframework.context.ApplicationContext;
 import org.vfny.geoserver.global.GeoServerFeatureLocking;
 import org.vfny.geoserver.global.GeoServerFeatureSource;
@@ -205,6 +207,16 @@ public class ResourcePool {
     DataStoreCache dataStoreCache;
     Map<String, FeatureType> featureTypeCache;
     Map<String, List<AttributeTypeInfo>> featureTypeAttributeCache;
+    /**
+     * Result of {@link #hasGeometry(FeatureTypeInfo)} by feature type id. Strongly referenced, unlike the attribute
+     * cache, so WMS capabilities do not reconnect to every data store after a garbage collection.
+     */
+    Map<String, Boolean> featureTypeGeometryCache = new ConcurrentHashMap<>();
+    /** {@link System#nanoTime()} of the last failed {@link #hasGeometry(FeatureTypeInfo)} load, by feature type id. */
+    Map<String, Long> featureTypeGeometryFailures = new ConcurrentHashMap<>();
+
+    static final long GEOMETRY_RETRY_DELAY = TimeUnit.MINUTES.toNanos(5);
+
     Map<String, WebMapServer> wmsCache;
     Map<String, WebMapTileServer> wmtsCache;
     Map<CoverageHintReaderKey, GridCoverageReader> hintCoverageReaderCache;
@@ -894,6 +906,52 @@ public class ResourcePool {
         return atts;
     }
 
+    /**
+     * True if the feature type has a geometry attribute. Cached until {@link #clear(FeatureTypeInfo)} or
+     * {@link #dispose()}: schema changes made outside the catalog are not seen before then. If the attributes cannot be
+     * loaded, returns false without trying again for {@link #GEOMETRY_RETRY_DELAY}.
+     *
+     * @throws IOException only for a feature type not yet in the catalog (null id), whose result is not cached
+     */
+    public boolean hasGeometry(FeatureTypeInfo info) throws IOException {
+        String id = info.getId();
+        if (id == null) return hasGeometry(getAttributes(info));
+
+        Boolean result = featureTypeGeometryCache.get(id);
+        if (result != null) return result;
+        // clear(FeatureTypeInfo) takes the same lock, so it waits for this load and then removes its result
+        synchronized (cacheKeys.unique(id)) {
+            result = featureTypeGeometryCache.get(id);
+            if (result != null) return result;
+            Long failedAt = featureTypeGeometryFailures.get(id);
+            if (failedAt != null && System.nanoTime() - failedAt < GEOMETRY_RETRY_DELAY) return false;
+            try {
+                result = hasGeometry(getAttributes(info));
+            } catch (Exception e) {
+                featureTypeGeometryFailures.put(id, System.nanoTime());
+                LOGGER.log(
+                        Level.WARNING,
+                        "Cannot load the attributes of feature type " + info.prefixedName() + " from store "
+                                + info.getStore().getName() + ", skipping it for "
+                                + TimeUnit.NANOSECONDS.toMinutes(GEOMETRY_RETRY_DELAY) + " minutes",
+                        e);
+                return false;
+            }
+            featureTypeGeometryFailures.remove(id);
+            featureTypeGeometryCache.put(id, result);
+            return result;
+        }
+    }
+
+    private static boolean hasGeometry(List<AttributeTypeInfo> attributes) {
+        for (AttributeTypeInfo att : attributes) {
+            if (att.getBinding() != null && Geometry.class.isAssignableFrom(att.getBinding())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private List<AttributeTypeInfo> attributeTypeInfos(FeatureTypeInfo info) throws IOException {
         // load from feature type
         List<AttributeTypeInfo> atts = loadAttributes(info);
@@ -1300,7 +1358,12 @@ public class ResourcePool {
             String id3 = getFeatureTypeInfoKey(info, false);
             featureTypeCache.remove(id2);
             featureTypeCache.remove(id3);
-            featureTypeAttributeCache.remove(id);
+            // same lock as hasGeometry, so a load in progress does not store a result computed before this clear
+            synchronized (cacheKeys.unique(id)) {
+                featureTypeAttributeCache.remove(id);
+                featureTypeGeometryCache.remove(id);
+                featureTypeGeometryFailures.remove(id);
+            }
             flushDataStore(info);
         }
     }
@@ -2313,6 +2376,8 @@ public class ResourcePool {
         dataStoreCache.clear();
         featureTypeCache.clear();
         featureTypeAttributeCache.clear();
+        featureTypeGeometryCache.clear();
+        featureTypeGeometryFailures.clear();
         hintCoverageReaderCache.clear();
         wmsCache.clear();
         wmtsCache.clear();

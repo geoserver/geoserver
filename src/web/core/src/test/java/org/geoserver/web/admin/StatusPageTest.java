@@ -22,6 +22,7 @@ import static org.junit.Assert.fail;
 import java.io.IOException;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.apache.wicket.Component;
 import org.apache.wicket.Page;
@@ -30,9 +31,13 @@ import org.apache.wicket.markup.html.list.ListView;
 import org.apache.wicket.markup.html.panel.Panel;
 import org.apache.wicket.serialize.ISerializer;
 import org.apache.wicket.util.tester.TagTester;
+import org.geoserver.catalog.Catalog;
+import org.geoserver.catalog.DataStoreInfo;
+import org.geoserver.data.test.MockData;
 import org.geoserver.data.test.SystemTestData;
 import org.geoserver.platform.ModuleStatus;
 import org.geoserver.web.GeoServerWicketTestSupport;
+import org.geotools.api.data.DataAccess;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.http.HttpStatus;
@@ -53,7 +58,10 @@ public class StatusPageTest extends GeoServerWicketTestSupport {
     }
 
     @Test
-    public void testValues() {
+    public void testValues() throws Exception {
+        // the page does not connect to stores anymore, make sure at least one resource is cached
+        getCatalog().getResourcePool().getCRS("EPSG:4326");
+        tester.startPage(StatusPage.class);
         tester.assertRenderedPage(StatusPage.class);
         tester.assertLabel("tabs:panel:locks", "0");
         tester.assertLabel("tabs:panel:jai.memory.used", "0 KB");
@@ -288,5 +296,33 @@ public class StatusPageTest extends GeoServerWicketTestSupport {
         tester.assertRenderedPage(StatusPage.class);
         // check that we have a valid content
         tester.assertContains("gs-main");
+    }
+
+    @Test
+    public void testStatusPageDoesNotConnectToStores() throws Exception {
+        // start from a pool with no connected data store
+        Catalog catalog = getCatalog();
+        Map<String, DataAccess> dataStoreCache = catalog.getResourcePool().getDataStoreCache();
+        dataStoreCache.clear();
+
+        tester.startPage(StatusPage.class);
+        tester.assertRenderedPage(StatusPage.class);
+        tester.assertLabel("tabs:panel:locks", "0");
+        // the page must not connect to the data stores just to count them
+        assertTrue("Status page connected to data stores: " + dataStoreCache.keySet(), dataStoreCache.isEmpty());
+        int notConnected = getConnections();
+
+        // a connected store is counted
+        DataStoreInfo store = catalog.getDataStoreByName(MockData.CITE_PREFIX);
+        assertNotNull(store.getDataStore(null));
+        tester.startPage(StatusPage.class);
+        tester.assertRenderedPage(StatusPage.class);
+        assertEquals(notConnected + 1, getConnections());
+        assertEquals(1, dataStoreCache.size());
+    }
+
+    private int getConnections() {
+        Label connections = (Label) tester.getComponentFromLastRenderedPage("tabs:panel:connections");
+        return Integer.parseInt(connections.getDefaultModelObjectAsString());
     }
 }

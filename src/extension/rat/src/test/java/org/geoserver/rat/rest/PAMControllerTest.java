@@ -36,6 +36,7 @@ public class PAMControllerTest extends CatalogRESTTestSupport {
 
     QName RAT = new QName(MockTestData.CITE_URI, "rat", MockTestData.CITE_PREFIX);
     QName GDAL312 = new QName(MockTestData.CITE_URI, "gdal312", MockTestData.CITE_PREFIX);
+    QName TOO_MANY_COLORS = new QName(MockTestData.CITE_URI, "toomanycolors", MockTestData.CITE_PREFIX);
 
     @Before
     public void cleanupStyles() throws Exception {
@@ -64,6 +65,20 @@ public class PAMControllerTest extends CatalogRESTTestSupport {
         copySidecar("rat", "rat.tiff.aux.xml");
         testData.addRasterLayer(GDAL312, "gdal312.tiff", "tiff", null, clazz, getCatalog());
         copySidecar("gdal312", "gdal312.tiff.aux.xml");
+        RasterAttributeTableConfigTest.addTooManyColorsLayer(
+                testData, TOO_MANY_COLORS, getCatalog(), getDataDirectory());
+    }
+
+    @Test
+    public void testCreateStyleTooManyTableColors() throws Exception {
+        MockHttpServletResponse response = postAsServletResponse(
+                "rest/workspaces/cite/coveragestores/toomanycolors/coverages/toomanycolors/pam?band=0&classification=name",
+                "");
+        assertEquals(400, response.getStatus());
+        assertEquals(
+                "Cannot use the colors of the raster attribute table for column name: it has 32767 distinct colors,"
+                        + " more than the 32766 a color map can carry",
+                response.getContentAsString());
     }
 
     /** Copies a sidecar next to the coverage, the readers pick it up from there. */

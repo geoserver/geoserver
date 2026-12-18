@@ -1206,6 +1206,19 @@
   <repositories>
     <!-- Please do not add additional repositories as it slows the build down for everyone -->
     <repository>
+      <!-- Maven asks the repositories in order for every artifact. Central comes first so the
+           many artifacts it holds do not each cost a failed request on repo.osgeo.org. -->
+      <releases>
+        <enabled>true</enabled>
+      </releases>
+      <snapshots>
+        <enabled>false</enabled>
+      </snapshots>
+      <id>central</id>
+      <name>Maven Central</name>
+      <url>https://repo.maven.apache.org/maven2</url>
+    </repository>
+    <repository>
       <releases>
         <enabled>true</enabled>
       </releases>

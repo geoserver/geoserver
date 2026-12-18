@@ -102,10 +102,6 @@ public class GeoServerHomePage extends GeoServerBasePage implements GeoServerUnl
         return !Strings.isEmpty(raw) && Boolean.parseBoolean(raw);
     }
 
-    // used only during page initialization, not persisted (needed temporarily as a field in order
-    // to work across the GeoServerBasePage framework of description calculation and component
-    // initialization)
-    transient HomePageSelection selection;
     /**
      * Optional workspace context for displayed web services, or {@code null} for global services.
      *
@@ -137,21 +133,20 @@ public class GeoServerHomePage extends GeoServerBasePage implements GeoServerUnl
     public GeoServerHomePage(PageParameters parameters) {
         super(parameters);
         homeInit();
-        // no longer needed at this point, clear it
-        this.selection = null;
     }
 
     @Override
     protected void commonBaseInit() {
         // setup parameters, they will be needed to build the description
         initFromPageParameters(getPageParameters());
-        this.selection = HomePageSelection.getHomePageSelection(this);
 
         // now let the common base init do its job
         super.commonBaseInit();
     }
 
     private void homeInit() {
+        // a local, so that the catalog lists it loads are not kept in the session with the page
+        HomePageSelection selection = HomePageSelection.getHomePageSelection(this);
         GeoServer gs = getGeoServer();
 
         boolean admin = getSession().isAdmin();
@@ -168,7 +163,7 @@ public class GeoServerHomePage extends GeoServerBasePage implements GeoServerUnl
         chooser.setVisible(isLegacyHomepageSelectorEnabled());
         add(chooser);
 
-        Form<GeoServerHomePage> form = selectionForm(true);
+        Form<GeoServerHomePage> form = selectionForm(selection, true);
         chooser.add(form);
 
         WebMarkupContainer administration = new WebMarkupContainer("administration");
@@ -249,16 +244,15 @@ public class GeoServerHomePage extends GeoServerBasePage implements GeoServerUnl
         };
         add(capsView);
 
-        // set the description now, not going to change during page lifecycle, so that we can
-        // then release the selection (it holds onto non-serializable objects)
+        // computed now, the selection is not available after construction
         this.description = Optional.ofNullable(selection.getDescription()).orElse("");
     }
 
     /**
      * Select of global web services, or virtual web service (defined for workspace, or layer).
      *
-     * <p>This method is used by the {@link #selectionForm(boolean)} controls to update the page parameters and refresh
-     * the page.
+     * <p>This method is used by the {@link #selectionForm(HomePageSelection, boolean)} controls to update the page
+     * parameters and refresh the page.
      *
      * @param workspaceName Workspace name typed in or selected by user, or {@code null} for global services.
      * @param layerName Layer name typed in or selected by user, or {@code null} for global or workspaces services.
@@ -326,7 +320,7 @@ public class GeoServerHomePage extends GeoServerBasePage implements GeoServerUnl
      *     selection changes back to component.
      * @return form
      */
-    private Form<GeoServerHomePage> selectionForm(final boolean ajax) {
+    private Form<GeoServerHomePage> selectionForm(HomePageSelection selection, final boolean ajax) {
 
         Form<GeoServerHomePage> form = new Form<>("form");
         form.add(new GsIcon("workspace.icon", "gs-icon-folder"));

@@ -19,6 +19,8 @@ The table allows for exploration of the attribute table, while the toolbar at th
 
 The generated style will match all the values in the raster attribute table, and ensure the chosen classification column is used for both styling, legend generation, and `GetFeatureInfo` output.
 
+A style can use at most 32,766 different colors. When a column has more classes than that, the random colors are reused, so some classes share a color, while each class keeps its own entry and label. When the colors come from the table itself and there are more than 32,766 of them, the style is not created and an error is reported.
+
 In the `GetFeatureInfo` output the table columns keep their type: a number stays a number, a boolean stays a boolean, and a date and time column is reported as a date, converted to UTC. An empty cell is reported as no value at all, unless the column holds text, where it stays an empty text. Geometry columns are reported as text, in the well known text form.
 
 Here is an example style:

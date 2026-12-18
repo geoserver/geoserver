@@ -1,0 +1,91 @@
+name: Maven repository cache
+
+# A cache saved by a pull request build can only be restored by that same pull request, so pull
+# request builds only restore, and this workflow fills the caches they start from. It runs on main,
+# where every pull request can read its caches, and builds main and the two newest stable branches,
+# with the branch in the key. A new key every week brings in new dependency versions, and the first
+# build of each month starts from an empty repository, so versions no longer used are dropped.
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+env:
+  MAVEN_OPTS: -Xmx2g -Daether.connector.basic.threads=8 -Daether.metadataResolver.threads=8 -Dmaven.wagon.httpconnectionManager.ttlSeconds=25 -Dmaven.wagon.http.retryHandler.count=3 -Dspotless.apply.skip=true
+
+jobs:
+  branches:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+    - name: List main and the two newest stable branches
+      id: list
+      run: |
+        stable=$(git ls-remote --heads "https://github.com/${GITHUB_REPOSITORY}" | sed -n 's#.*refs/heads/\([0-9]*\.[0-9]*\.x\)$#\1#p' | sort -V | tail -2)
+        echo "list=$(printf '%s\n' main $stable | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+
+  cache:
+    needs: branches
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: ${{ fromJSON(needs.branches.outputs.list) }}
+    runs-on: ubuntu-22.04
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        ref: ${{ matrix.branch }}
+    - name: Set up JDK
+      uses: actions/setup-java@v6
+      with:
+        java-version: 17
+        distribution: 'temurin'
+    - name: Set up Maven
+      uses: stCarolas/setup-maven@v5.1
+      with:
+        maven-version: 3.9.16
+    - name: Compute the cache keys
+      id: keys
+      run: |
+        month="gs-maven-${{ matrix.branch }}-$(date -u +%Y-%m)"
+        echo "month=$month" >> "$GITHUB_OUTPUT"
+        echo "week=$month-w$(date -u +%V)" >> "$GITHUB_OUTPUT"
+    - name: Check for an existing cache
+      id: lookup
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.m2/repository
+        key: ${{ steps.keys.outputs.week }}
+        lookup-only: true
+        enableCrossOsArchive: true
+    - name: Restore this month's cache to start from
+      if: steps.lookup.outputs.cache-hit != 'true'
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.m2/repository
+        key: ${{ steps.keys.outputs.week }}
+        restore-keys: |
+          ${{ steps.keys.outputs.month }}-
+        enableCrossOsArchive: true
+    - name: Download dependencies and plugins
+      if: steps.lookup.outputs.cache-hit != 'true'
+      run: |
+        mvn -B -ntp -U -T1C -DskipTests -Prelease -f src/pom.xml install
+        mvn -B -ntp -nsu -T1C -DskipTests -PcommunityRelease,pending -f src/community/pom.xml install
+    - name: Remove SNAPSHOT jars from repository
+      if: steps.lookup.outputs.cache-hit != 'true'
+      run: |
+        find ~/.m2/repository -name "*SNAPSHOT*" -type d | xargs rm -rf {}
+    - name: Save cache
+      if: steps.lookup.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ~/.m2/repository
+        key: ${{ steps.keys.outputs.week }}
+        enableCrossOsArchive: true

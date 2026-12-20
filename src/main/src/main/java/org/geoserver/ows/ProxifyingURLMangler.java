@@ -188,24 +188,39 @@ public class ProxifyingURLMangler implements URLMangler {
     }
 
     private void collectHeader(Map<String, String> headers, String headerName) {
-        String headerValue = HTTPHeadersCollector.getHeader(headerName);
+        String headerValue = singleValue(HTTPHeadersCollector.getHeader(headerName));
         if (headerValue != null) {
             if (headerName.equals(Headers.FORWARDED.asString())) {
                 collectForwardedHeaders(headers, headerValue);
-            } else {
+            } else if (!holdsPlaceholder(headerValue)) {
                 headers.put(toTemplate(headerName), headerValue);
             }
         }
     }
 
+    /**
+     * A request that went through more than one proxy can carry a list of values in these headers. A list does not say
+     * which of its values is the public address, so a header that holds one counts as missing.
+     *
+     * @return the header value, or {@code null} if the header is missing or holds a list of values
+     */
+    private static String singleValue(String headerValue) {
+        return headerValue == null || headerValue.indexOf(',') >= 0 ? null : headerValue;
+    }
+
     private void collectForwardedHeaders(Map<String, String> headers, String headerValue) {
         FORWARDED_PATTERNS.forEach((comp, pattern) -> {
             Matcher m = pattern.matcher(headerValue);
-            if (m.matches()) {
+            if (m.matches() && !holdsPlaceholder(m.group(2))) {
                 String key = toTemplate(Headers.FORWARDED.asString() + "." + comp);
                 headers.put(key, m.group(2));
             }
         });
+    }
+
+    /** A value that holds the start of a placeholder is not used, and counts as missing. */
+    private static boolean holdsPlaceholder(String value) {
+        return value.contains(TEMPLATE_PREFIX);
     }
 
     private String toTemplate(String header) {

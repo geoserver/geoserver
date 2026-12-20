@@ -55,6 +55,8 @@ Multiple templates can be put into the "Proxy Base URL". These templates provide
 
 Both header names and the appended path (e.g. `/geoserver`) in templates are case-insensitive.
 
+A request that went through more than one proxy can carry a list of values in these headers, for example `X-Forwarded-Host: www.foo.org, internal-proxy:8080`. A header with a list is treated as missing, so the next template applies. The reverse proxy should set each of these headers to a single value, replacing any value already in the request, and the proxies behind it should pass the headers on unchanged.
+
 When environment parametrization is activated with headers support for Proxy URL, the order of evaluation is:
 
 1.  Environment parametrization placeholders replacement (if placeholder is not found on environment variables, it remains untouched).

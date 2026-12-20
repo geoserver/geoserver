@@ -13,7 +13,9 @@ import static org.junit.Assert.assertEquals;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.geoserver.config.GeoServer;
 import org.geoserver.config.SettingsInfo;
 import org.geoserver.config.impl.GeoServerInfoImpl;
@@ -77,6 +79,11 @@ public class URLProxifyingTest {
                         ProxifyingURLMangler.Headers.FORWARDED_PATH.asString().toLowerCase()))
                 .anyTimes();
 
+        // a request lists only the headers it has, and gives the values of all the lines of each one
+        headers.values().removeIf(Objects::isNull);
+        headers.forEach((name, value) -> expect(servletRequest.getHeaders(name))
+                .andAnswer(() -> Collections.enumeration(List.of(value)))
+                .anyTimes());
         expect(servletRequest.getHeaderNames())
                 .andReturn(Collections.enumeration(headers.keySet()))
                 .anyTimes();
@@ -273,6 +280,73 @@ public class URLProxifyingTest {
         StringBuilder baseURL = new StringBuilder();
         this.mangler.mangleURL(baseURL, new StringBuilder(), new HashMap<>(), URLMangler.URLType.SERVICE);
         assertEquals("http://example.com:8080/public/geoserver", baseURL.toString());
+    }
+
+    /** After more than one proxy a header can hold a list of values: it then counts as missing. */
+    @Test
+    public void testProxyBaseURLFlagSetWithTemplateListOfValues() throws Exception {
+        createAppContext(
+                "${X-Forwarded-Proto}://${X-Forwarded-Host}/geoserver http://www.foo.org/geoserver",
+                true,
+                null,
+                "https",
+                null,
+                "example.com:8443, internal-proxy:8080",
+                null,
+                null,
+                false,
+                false);
+        StringBuilder baseURL = new StringBuilder();
+        this.mangler.mangleURL(baseURL, new StringBuilder(), new HashMap<>(), URLMangler.URLType.SERVICE);
+        assertEquals("http://www.foo.org/geoserver", baseURL.toString());
+    }
+
+    /** A header that comes on more than one line is a list of values too. */
+    @Test
+    public void testProxyBaseURLFlagSetWithTemplateHeaderOnSeveralLines() throws Exception {
+        createAppContext(
+                "http://${X-Forwarded-Host}/geoserver http://www.foo.org/geoserver",
+                true,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                false,
+                false);
+        String name = ProxifyingURLMangler.Headers.FORWARDED_HOST.asString();
+        HttpServletRequest servletRequest = createNiceMock(HttpServletRequest.class);
+        expect(servletRequest.getHeaderNames()).andReturn(Collections.enumeration(List.of(name)));
+        expect(servletRequest.getHeader(name)).andReturn("example.com:8443").anyTimes();
+        expect(servletRequest.getHeaders(name))
+                .andReturn(Collections.enumeration(List.of("example.com:8443", "internal-proxy:8080")));
+        replay(servletRequest);
+        new HTTPHeadersCollector().collectHeaders(servletRequest);
+        assertEquals("example.com:8443, internal-proxy:8080", HTTPHeadersCollector.getHeader(name));
+
+        StringBuilder baseURL = new StringBuilder();
+        this.mangler.mangleURL(baseURL, new StringBuilder(), new HashMap<>(), URLMangler.URLType.SERVICE);
+        assertEquals("http://www.foo.org/geoserver", baseURL.toString());
+    }
+
+    /** The same goes for a Forwarded header with more than one element. */
+    @Test
+    public void testProxyBaseURLFlagSetWithTemplateForwardedListOfElements() throws Exception {
+        createAppContext(
+                "${Forwarded.proto}://${Forwarded.host}/geoserver http://www.foo.org/geoserver",
+                true,
+                null,
+                null,
+                null,
+                null,
+                null,
+                "for=192.0.2.60;proto=https;host=example.com:8443, for=198.51.100.17;proto=http;host=internal-proxy:8080",
+                false,
+                false);
+        StringBuilder baseURL = new StringBuilder();
+        this.mangler.mangleURL(baseURL, new StringBuilder(), new HashMap<>(), URLMangler.URLType.SERVICE);
+        assertEquals("http://www.foo.org/geoserver", baseURL.toString());
     }
 
     @Test

@@ -31,11 +31,11 @@ class QuickTemplate {
             return;
         }
 
-        // replace with minimum char movement
+        // Replace backwards, searching only the text before each replacement, so a value is never read as a template
         int idx = sb.lastIndexOf(key);
         while (idx >= 0) {
             sb.replace(idx, idx + key.length(), value);
-            idx = sb.lastIndexOf(key, idx);
+            idx = sb.lastIndexOf(key, idx - key.length());
         }
     }
 }

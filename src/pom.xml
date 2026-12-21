@@ -103,7 +103,7 @@
     <!-- -8<- [end:bom-versions] -->
     <spring.security.oauth2.version>2.5.2.RELEASE</spring.security.oauth2.version>
     <spring.ldap.version>4.2.0</spring.ldap.version>
-    <spring-integration.version>7.2.0</spring-integration.version>
+    <spring-integration.version>7.2.1</spring-integration.version>
     <tika.version>4.3.0</tika.version>
     <wicket.version>10.13.0</wicket.version>
     <!-- WicketStuff provides additional components and extensions for the Wicket framework,

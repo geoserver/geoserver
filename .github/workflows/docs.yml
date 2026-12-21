@@ -25,7 +25,7 @@ permissions:
 
 jobs:
   mkdocs-build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -117,7 +117,7 @@ jobs:
   deploy-gh-pages:
     if: github.event_name == 'push'
     needs: mkdocs-build
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     permissions:
       pages: write
       id-token: write

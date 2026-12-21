@@ -26,7 +26,7 @@ jobs:
         timezone: ['America/St_Johns']
         jdk: [ 17 ]
         dist: [ 'temurin' ]
-        os: [ 'ubuntu-22.04' ]
+        os: [ 'ubuntu-latest' ]
     runs-on: ${{ matrix.os }}
     
     steps:

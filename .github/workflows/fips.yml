@@ -22,7 +22,7 @@ jobs:
     # fips-test profile stands in for it, putting BouncyCastle in approved-only mode and hiding
     # the JDK services a FIPS system does not have. The FIPS virtual machine, described in the
     # FIPS notes, is what checks that stand-in still matches the real thing.
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
 
     steps:
     - uses: actions/checkout@v7

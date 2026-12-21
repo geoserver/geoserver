@@ -27,7 +27,7 @@ jobs:
         locale: [it_IT.UTF-8]
         jdk: [ 17]
         dist: [ 'temurin' ]
-        os: [ 'ubuntu-22.04' ]
+        os: [ 'ubuntu-latest' ]
     runs-on: ${{ matrix.os }}
     
     steps:

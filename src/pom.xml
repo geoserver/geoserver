@@ -98,7 +98,7 @@
     <gt.version>35.4-SNAPSHOT</gt.version>
     <gwc.version>2.0.4-SNAPSHOT</gwc.version>
     <!-- -8<- [start:bom-versions] -->
-    <spring.version>7.1.0</spring.version>
+    <spring.version>7.1.1</spring.version>
     <spring.security.version>7.2.1</spring.security.version>
     <!-- -8<- [end:bom-versions] -->
     <spring.security.oauth2.version>2.5.2.RELEASE</spring.security.oauth2.version>

@@ -7,6 +7,8 @@ package org.geoserver.wfs;
 
 import static org.custommonkey.xmlunit.XMLAssert.assertXpathEvaluatesTo;
 import static org.custommonkey.xmlunit.XMLAssert.assertXpathExists;
+import static org.hamcrest.CoreMatchers.containsString;
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
@@ -29,6 +31,7 @@ import org.geoserver.catalog.StoreInfo;
 import org.geoserver.config.GeoServer;
 import org.geoserver.data.test.MockData;
 import org.geoserver.data.test.SystemTestData;
+import org.geotools.util.Version;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -348,13 +351,66 @@ public class GetFeatureTest extends WFSTestSupport {
         for (; i < parsedLocations.length; i += 2) {
             if (parsedLocations[i].equals("http://www.opengis.net/cite")) {
                 assertEquals(
-                        "http://localhost:8080/geoserver/wfs?service=WFS&version=1.0.0&request=DescribeFeatureType&typeName=cite%3ABasicPolygons,cite%3ABridges",
+                        "http://localhost:8080/geoserver/wfs?service=WFS&version=1.0.0&request=DescribeFeatureType&outputFormat=XMLSCHEMA&typeName=cite%3ABasicPolygons,cite%3ABridges",
                         parsedLocations[i + 1]);
                 break;
             }
         }
         if (i >= parsedLocations.length) {
             fail("Could not find the http://www.opengis.net/cite schema location!");
+        }
+    }
+
+    @Test
+    public void testGML3SchemaLocation() throws Exception {
+        Document doc = getAsDOM(
+                "wfs?request=GetFeature&typename=cdf:Fifteen,cite:Bridges&version=1.0.0&service=wfs&outputFormat=gml3");
+
+        String describeFeatureType = "http://localhost:8080/geoserver/wfs?service=WFS&version=1.0.0"
+                + "&request=DescribeFeatureType&outputFormat=text%2Fxml%3B%20subtype%3Dgml%2F3.1.1";
+        assertEquals(describeFeatureType + "&typeName=cdf%3AFifteen", getSchemaLocation(doc, MockData.CDF_URI));
+        assertEquals(describeFeatureType + "&typeName=cite%3ABridges", getSchemaLocation(doc, MockData.CITE_URI));
+    }
+
+    @Test
+    public void testWfs11GML2SchemaLocation() throws Exception {
+        Document doc = getAsDOM("wfs?request=GetFeature&typename=cite:BasicPolygons,cite:Bridges"
+                + "&version=1.1.0&service=wfs&outputFormat=gml2");
+
+        String describeFeatureType = "http://localhost:8080/geoserver/wfs?service=WFS&version=1.1.0"
+                + "&request=DescribeFeatureType&outputFormat=XMLSCHEMA";
+        assertEquals(
+                describeFeatureType + "&typeName=cite%3ABasicPolygons,cite%3ABridges",
+                getSchemaLocation(doc, MockData.CITE_URI));
+    }
+
+    @Test
+    public void testWfs20GML2SchemaLocation() throws Exception {
+        Document doc =
+                getAsDOM("wfs?request=GetFeature&typeNames=cdf:Fifteen&version=2.0.0&service=wfs&outputFormat=gml2");
+
+        String describeFeatureType = "http://localhost:8080/geoserver/wfs?service=WFS&version=2.0.0"
+                + "&request=DescribeFeatureType&outputFormat=XMLSCHEMA";
+        assertEquals(describeFeatureType + "&typeName=cdf%3AFifteen", getSchemaLocation(doc, MockData.CDF_URI));
+    }
+
+    // WFS 1.0.0 has GML 2 as default, and the schema link must not depend on it being enabled
+    @Test
+    public void testGML2SchemaWfs10Disabled() throws Exception {
+        WFSInfo wfs = getGeoServer().getService(WFSInfo.class);
+        Version wfs10 = new Version("1.0.0");
+        wfs.getDisabledVersions().add(wfs10);
+        getGeoServer().save(wfs);
+        try {
+            Document doc =
+                    getAsDOM("wfs?request=GetFeature&typename=cdf:Fifteen&version=1.1.0&service=wfs&outputFormat=gml2");
+
+            String schemaUrl = getSchemaLocation(doc, MockData.CDF_URI);
+            String schema = getAsString(schemaUrl.substring("http://localhost:8080/geoserver/".length()));
+            assertThat(schema, containsString("schemas/gml/2.1.2/feature.xsd"));
+        } finally {
+            wfs.getDisabledVersions().remove(wfs10);
+            getGeoServer().save(wfs);
         }
     }
 

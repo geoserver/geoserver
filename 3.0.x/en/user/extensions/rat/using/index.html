@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../../../../img/geoserver.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -30286,6 +30286,7 @@
 <li>The <strong>Create style</strong> button generates the style based on the chosen classification, eventually using colors if available in the table, otherwise generating random colors. The generated style will also be included among the "alternate styles" of the layer.</li>
 </ul>
 <p>The generated style will match all the values in the raster attribute table, and ensure the chosen classification column is used for both styling, legend generation, and <code>GetFeatureInfo</code> output.</p>
+<p>A style can use at most 32,766 different colors. When a column has more classes than that, the random colors are reused, so some classes share a color, while each class keeps its own entry and label. When the colors come from the table itself and there are more than 32,766 of them, the style is not created and an error is reported.</p>
 <p>In the <code>GetFeatureInfo</code> output the table columns keep their type: a number stays a number, a boolean stays a boolean, and a date and time column is reported as a date, converted to UTC. An empty cell is reported as no value at all, unless the column holds text, where it stays an empty text. Geometry columns are reported as text, in the well known text form.</p>
 <p>Here is an example style:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">&lt;?xml version="1.0" encoding="UTF-8"?&gt;</span><span class="nt">&lt;sld:StyledLayerDescriptor</span><span class="w"> </span><span class="na">xmlns:sld=</span><span class="s">"http://www.opengis.net/sld"</span><span class="w"> </span><span class="na">xmlns:gml=</span><span class="s">"http://www.opengis.net/gml"</span><span class="w"> </span><span class="na">xmlns:ogc=</span><span class="s">"http://www.opengis.net/ogc"</span><span class="w"> </span><span class="na">xmlns=</span><span class="s">"http://www.opengis.net/sld"</span><span class="w"> </span><span class="na">version=</span><span class="s">"1.0.0"</span><span class="nt">&gt;</span>

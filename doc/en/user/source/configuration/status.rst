@@ -30,7 +30,7 @@ The following table describes the current status indicators.
        Press :guilabel:`Free locks` to release all feature locks currently held by the server and update the field value to zero.
        
    * - Connections
-     - Refers to the numbers of stores GeoServer is connected to, in the above case 9, that are enabled and available.
+     - Number of enabled stores, in the above case 9. Data stores count only while GeoServer has a connection open to them: one not used since startup, or dropped from the cache, is not counted. The number does not check that stores can be reached.
    * - Memory Usage
      - The amount of memory currently used by GeoServer. In the above example, 174 MB of memory used out of a total of 3.56 GB available to Java.
        

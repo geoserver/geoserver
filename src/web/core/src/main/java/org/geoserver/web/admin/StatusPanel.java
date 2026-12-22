@@ -36,8 +36,6 @@ import org.geoserver.web.wicket.ParamResourceModel;
 import org.geotools.api.data.DataAccess;
 import org.geotools.api.data.DataStore;
 import org.geotools.api.data.LockingManager;
-import org.geotools.api.feature.Feature;
-import org.geotools.api.feature.type.FeatureType;
 import org.geotools.api.filter.Filter;
 import org.geotools.data.InProcessLockingManager;
 import org.geotools.util.logging.Logging;
@@ -305,31 +303,29 @@ public class StatusPanel extends Panel {
     private synchronized int getLockCount() {
         int count = 0;
 
-        try (CloseableIterator<StoreInfo> i = getStores()) {
-            while (i.hasNext()) {
-                StoreInfo meta = i.next();
-
-                if (!meta.isEnabled()) {
-                    // Don't count locks from disabled datastores.
-                    continue;
-                }
-
-                if (meta instanceof DataStoreInfo dataStoreInfo) {
-                    try {
-                        DataAccess store = dataStoreInfo.getDataStore(null);
-                        if (store instanceof DataStore dataStore) {
-                            LockingManager lockingManager = dataStore.getLockingManager();
-                            if (lockingManager instanceof InProcessLockingManager inprocess) {
-                                count += inprocess.allLocks().size();
-                            }
-                        }
-                    } catch (Throwable notAvailable) {
-                        continue;
-                    }
+        // only connected stores can hold locks, opening the others would hit every store on each page view
+        for (DataAccess<?, ?> store : getConnectedDataStores().values()) {
+            if (store instanceof DataStore dataStore) {
+                LockingManager lockingManager = dataStore.getLockingManager();
+                if (lockingManager instanceof InProcessLockingManager inprocess) {
+                    count += inprocess.allLocks().size();
                 }
             }
         }
         return count;
+    }
+
+    /** Data stores already connected in the {@link ResourcePool} cache, keyed by store id. Never opens a store. */
+    private Map<String, DataAccess<?, ?>> getConnectedDataStores() {
+        ResourcePool pool = parent.getGeoServer().getCatalog().getResourcePool();
+        Map<String, DataAccess<?, ?>> connected = new HashMap<>();
+        for (Map.Entry<String, DataAccess> entry : pool.getDataStoreCache().entrySet()) {
+            // soft referenced entries might have been cleared by the garbage collector
+            if (entry.getKey() != null && entry.getValue() != null) {
+                connected.put(entry.getKey(), entry.getValue());
+            }
+        }
+        return connected;
     }
 
     /**
@@ -354,13 +350,10 @@ public class StatusPanel extends Panel {
         return count;
     }
 
-    /**
-     * Count number of stores that are enabled (and available).
-     *
-     * @return number of stores enabled and available
-     */
+    /** Enabled stores, counting data stores only while connected. Never opens a store. */
     private synchronized int getConnectionCount() {
         int count = 0;
+        Map<String, DataAccess<?, ?>> connected = getConnectedDataStores();
 
         try (CloseableIterator<StoreInfo> i = getStores()) {
             while (i.hasNext()) {
@@ -370,21 +363,8 @@ public class StatusPanel extends Panel {
                     // Don't count connections from disabled datastores.
                     continue;
                 }
-                if (meta instanceof DataStoreInfo dataMeta) {
-                    try {
-                        DataAccess<? extends FeatureType, ? extends Feature> store = dataMeta.getDataStore(null);
-                        if (store == null) {
-                            continue; // do not count connection
-                        }
-                    } catch (Throwable notAvailable) {
-                        if (LOGGER.isLoggable(Level.FINE)) {
-                            LOGGER.log(
-                                    Level.FINE,
-                                    "Store '" + meta.getName() + "' unavailable: " + notAvailable,
-                                    notAvailable);
-                        }
-                        continue; // do not count connection
-                    }
+                if (meta instanceof DataStoreInfo && !connected.containsKey(meta.getId())) {
+                    continue; // not connected, do not count it
                 }
                 count += 1;
             }

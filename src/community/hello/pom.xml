@@ -15,10 +15,9 @@
 	<version>${revision}</version>
   </parent>
 
-  <groupId>org.geoserver</groupId>
+  <groupId>org.geoserver.community</groupId>
   <artifactId>gs-hello</artifactId>
   <packaging>jar</packaging>
-  <version>1.0</version>
   <name>Hello World Service Module</name>
 
   <dependencies>

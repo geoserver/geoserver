@@ -8,12 +8,16 @@ package org.geoserver.web;
 import static org.geoserver.data.test.MockData.BASIC_POLYGONS;
 import static org.geoserver.data.test.MockData.CITE_PREFIX;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.empty;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.io.IOException;
+import java.io.ObjectOutputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -293,6 +297,42 @@ public class GeoServerHomePageTest extends GeoServerWicketTestSupport {
         tester.startPage(GeoServerHomePage.class);
         tester.assertComponent("chooser:form:workspace:select", Select2DropDownChoice.class);
         tester.assertComponent("chooser:form:layer:select", Select2DropDownChoice.class);
+    }
+
+    @Test
+    public void testTextFieldsReleaseCatalogLists() throws Exception {
+        // above the bound the text fields are used, and they reference the selection
+        assertNoCatalogLoaders(1);
+    }
+
+    @Test
+    public void testDropDownsReleaseCatalogLists() throws Exception {
+        assertNoCatalogLoaders(Integer.MAX_VALUE);
+    }
+
+    /** Fails if a catalog loader is reachable from the home page built with the given item bound. */
+    private void assertNoCatalogLoaders(int maxItems) throws IOException {
+        HomePageSelection.MODE = HomePageSelection.SelectionMode.AUTOMATIC;
+        HomePageSelection.HOME_PAGE_TIMEOUT = 1000 * 60 * 60 * 24; // basically no time limit
+        HomePageSelection.HOME_PAGE_MAX_ITEMS = maxItems;
+        GeoServerHomePage page = tester.startPage(GeoServerHomePage.class);
+
+        // serialization visits every non-transient reference of the page
+        List<Object> loaders = new ArrayList<>();
+        try (ObjectOutputStream out = new ObjectOutputStream(OutputStream.nullOutputStream()) {
+            {
+                enableReplaceObject(true);
+            }
+
+            @Override
+            protected Object replaceObject(Object obj) {
+                if (obj instanceof BoundedCatalogLoader) loaders.add(obj);
+                return obj;
+            }
+        }) {
+            out.writeObject(page);
+        }
+        assertThat(loaders, empty());
     }
 
     @Test

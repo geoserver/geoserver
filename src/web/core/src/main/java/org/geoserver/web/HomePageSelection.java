@@ -382,47 +382,50 @@ abstract class HomePageSelection implements Serializable {
 
     static class Auto extends HomePageSelection {
 
-        private final BoundedCatalogLoader<WorkspaceInfo> workspaceLoader;
-        private BoundedCatalogLoader<PublishedInfo> publishedLoader;
+        // no catalog lists here: text fields reference this object for the whole page lifetime
+        private final int workspaceCount;
+        private final int publishedCount;
+        private final boolean workspaceBoundExceeded;
+        private final boolean publishedBoundExceeded;
 
         public Auto(GeoServerHomePage page) {
             super(page);
             // load workspaces and layers honoring max total time
-            this.workspaceLoader = new BoundedCatalogLoader<>(
+            BoundedCatalogLoader<WorkspaceInfo> workspaceLoader = new BoundedCatalogLoader<>(
                     page.getCatalog(),
                     Predicates.acceptAll(),
                     WorkspaceInfo.class,
                     HOME_PAGE_TIMEOUT,
                     HOME_PAGE_MAX_ITEMS);
-            this.publishedLoader = new BoundedCatalogLoader<>(
+            BoundedCatalogLoader<PublishedInfo> publishedLoader = new BoundedCatalogLoader<>(
                     page.getCatalog(),
                     getLayerFilter(page, page.getWorkspaceInfo()),
                     PublishedInfo.class,
                     workspaceLoader.getResidualTime(),
                     HOME_PAGE_MAX_ITEMS);
+            this.workspaceCount = workspaceLoader.getResult().size();
+            this.publishedCount = publishedLoader.getResult().size();
+            this.workspaceBoundExceeded = workspaceLoader.isBoundExceeded();
+            this.publishedBoundExceeded = publishedLoader.isBoundExceeded();
         }
 
         @Override
         String getDescription() {
             // if it was too expensive to compute counts, go with
-            if (workspaceLoader.isBoundExceeded() || publishedLoader.isBoundExceeded())
+            if (workspaceBoundExceeded || publishedBoundExceeded)
                 return new ParamResourceModel("GeoServerHomePage.description", page).getString();
-            else
-                return getFullDescription(
-                                workspaceLoader.getResult().size(),
-                                publishedLoader.getResult().size())
-                        .getString();
+            else return getFullDescription(workspaceCount, publishedCount).getString();
         }
 
         @Override
         FormComponent<WorkspaceInfo> getWorkspaceField(Form form, String componentId) {
-            if (workspaceLoader.isBoundExceeded()) return getWorkspaceTextField(form, componentId);
+            if (workspaceBoundExceeded) return getWorkspaceTextField(form, componentId);
             return getWorkspaceSelect2Choice(page, form, componentId);
         }
 
         @Override
         FormComponent<PublishedInfo> getPublishedField(Form form, String componentId) {
-            if (publishedLoader.isBoundExceeded()) return getPublishedTextField(form, componentId);
+            if (publishedBoundExceeded) return getPublishedTextField(form, componentId);
             return getPublishedSelect2Choice(page, form, componentId);
         }
     }

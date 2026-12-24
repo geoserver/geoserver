@@ -5,6 +5,8 @@
  */
 package org.geoserver.importer;
 
+import static java.util.concurrent.TimeUnit.MILLISECONDS;
+
 import com.google.common.collect.Iterators;
 import com.thoughtworks.xstream.XStream;
 import com.thoughtworks.xstream.converters.SingleValueConverter;
@@ -26,6 +28,8 @@ import java.util.Map;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.apache.commons.io.FileUtils;
@@ -148,6 +152,11 @@ public class Importer implements DisposableBean, ApplicationListener {
     JobQueue asynchronousJobs = new JobQueue();
 
     JobQueue synchronousJobs = new JobQueue();
+
+    /** Time between two runs of the {@link ImporterContextCleaner}. Tests shorten it. */
+    static long cleanerPeriodMillis = 60_000;
+
+    ScheduledExecutorService contextCleaner = Executors.newSingleThreadScheduledExecutor();
 
     ConcurrentHashMap<Long, ImportTask> currentlyProcessing = new ConcurrentHashMap<>();
 
@@ -283,6 +292,9 @@ public class Importer implements DisposableBean, ApplicationListener {
 
             contextStore = createContextStore();
             contextStore.init();
+
+            contextCleaner.scheduleWithFixedDelay(
+                    new ImporterContextCleaner(this), cleanerPeriodMillis, cleanerPeriodMillis, MILLISECONDS);
         }
     }
 
@@ -2124,6 +2136,7 @@ public class Importer implements DisposableBean, ApplicationListener {
     @Override
     public void destroy() throws Exception {
         asynchronousJobs.shutdown();
+        contextCleaner.shutdownNow();
         contextStore.destroy();
     }
 

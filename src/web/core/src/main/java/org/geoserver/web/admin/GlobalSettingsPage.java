@@ -29,6 +29,7 @@ import org.apache.wicket.markup.html.form.ChoiceRenderer;
 import org.apache.wicket.markup.html.form.DropDownChoice;
 import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.markup.html.form.ListChoice;
+import org.apache.wicket.markup.html.form.TextArea;
 import org.apache.wicket.markup.html.form.TextField;
 import org.apache.wicket.markup.html.list.ListView;
 import org.apache.wicket.model.CompoundPropertyModel;
@@ -39,6 +40,7 @@ import org.geoserver.catalog.MetadataMap;
 import org.geoserver.config.GeoServer;
 import org.geoserver.config.GeoServerInfo;
 import org.geoserver.config.LoggingInfo;
+import org.geoserver.config.NumberOfDecimals;
 import org.geoserver.config.ResourceErrorHandling;
 import org.geoserver.config.SettingsInfo;
 import org.geoserver.config.UserDetailsDisplaySettingsInfo;
@@ -89,6 +91,10 @@ public class GlobalSettingsPage extends ServerAdminPage {
         form.add(new CheckBox("globalServices"));
         form.add(new TextField<>("numDecimals", new PropertyModel<>(settingsModel, "numDecimals"))
                 .add(RangeValidator.minimum(0)));
+        form.add(new TextArea<>(
+                "numDecimalsOverride",
+                new MetadataMapModel<>(
+                        new PropertyModel<>(settingsModel, "metadata"), NumberOfDecimals.OVERRIDE, String.class)));
         form.add(new Select2DropDownChoice<>(
                 "charset", new PropertyModel<>(settingsModel, "charset"), AVAILABLE_CHARSETS));
         form.add(new Select2DropDownChoice<>(

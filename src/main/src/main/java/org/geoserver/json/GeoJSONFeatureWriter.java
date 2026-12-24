@@ -23,6 +23,7 @@ import org.geoserver.catalog.FeatureTypeInfo;
 import org.geoserver.catalog.ResourceInfo;
 import org.geoserver.catalog.ResourcePool;
 import org.geoserver.config.GeoServer;
+import org.geoserver.config.NumberOfDecimals;
 import org.geoserver.config.SettingsInfo;
 import org.geoserver.data.TypeInfoCollectionWrapper;
 import org.geoserver.data.util.TemporalUtils;
@@ -185,19 +186,23 @@ public abstract class GeoJSONFeatureWriter<T extends FeatureType, F extends Feat
 
     protected int getNumDecimals(
             List<FeatureCollection<T, F>> featureCollections, GeoServer geoServer, Catalog catalog) {
+        SettingsInfo settings = geoServer.getSettings();
         int numDecimals = -1;
         for (FeatureCollection<T, F> featureCollection : featureCollections) {
-            Integer ftiDecimals = getFeatureTypeInfoProperty(catalog, featureCollection, fti -> fti.getNumDecimals());
+            CoordinateReferenceSystem crs = featureCollection.getSchema().getCoordinateReferenceSystem();
+            Integer ftiDecimals = getFeatureTypeInfoProperty(
+                    catalog, featureCollection, fti -> NumberOfDecimals.getNumDecimals(fti, settings, crs));
+            if (ftiDecimals == null) {
+                ftiDecimals = NumberOfDecimals.getNumDecimals(null, settings, crs);
+            }
 
             // track num decimals, in cases where the query has multiple types we choose the max
             // of all the values (same deal as above, might not be a vector due to GetFeatureInfo
             // reusing this)
-            if (ftiDecimals != null && ftiDecimals > 0) {
-                numDecimals = numDecimals == -1 ? ftiDecimals : Math.max(numDecimals, ftiDecimals);
+            if (ftiDecimals >= 0) {
+                numDecimals = Math.max(numDecimals, ftiDecimals);
             }
         }
-
-        SettingsInfo settings = geoServer.getSettings();
 
         if (numDecimals == -1) {
             numDecimals = settings.getNumDecimals();

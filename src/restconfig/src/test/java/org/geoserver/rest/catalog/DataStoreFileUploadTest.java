@@ -146,6 +146,17 @@ public class DataStoreFileUploadTest extends CatalogRESTTestSupport {
     }
 
     @Test
+    public void testShapeFileUploadMissingWorkspace() throws Exception {
+        MockHttpServletResponse eek = putAsServletResponse(
+                ROOT_PATH + "/workspaces/missing/datastores/missing/file.shp", shpZipAsBytes(), "application/zip");
+        assertEquals("missing workspace should 404", 404, eek.getStatus());
+        assertNull(getCatalog().getDataStoreByName("missing"));
+        assertEquals(
+                Resource.Type.UNDEFINED,
+                getResourceLoader().get("data/missing/missing").getType());
+    }
+
+    @Test
     public void testShapeFileUploadNotExisting() throws Exception {
         File file = new File("./target/notThere.tiff");
         if (file.exists()) {
@@ -423,8 +434,8 @@ public class DataStoreFileUploadTest extends CatalogRESTTestSupport {
         File file = temp.getRoot();
         String body = file.getAbsolutePath();
         // the request will fail since it won't attempt to copy a directory
-        MockHttpServletResponse response = putAsServletResponse(
-                ROOT_PATH + "/workspaces/foo/datastores/bar/external.shp", body, "application/zip");
+        MockHttpServletResponse response =
+                putAsServletResponse(ROOT_PATH + "/workspaces/gs/datastores/bar/external.shp", body, "application/zip");
         assertEquals(500, response.getStatus());
         assertThat(response.getContentAsString(), startsWith("Error renaming zip file from "));
         // verify that the external file was not deleted
@@ -437,10 +448,10 @@ public class DataStoreFileUploadTest extends CatalogRESTTestSupport {
         File file1 = temp.newFile("test1.zip");
         String body = file1.getAbsolutePath();
         // create the file in the data directory
-        File file2 = getResourceLoader().createDirectory("data/foo/bar1/test1.zip");
+        File file2 = getResourceLoader().createDirectory("data/gs/bar1/test1.zip");
         // the request will fail since it won't overwrite an existing zip file
         MockHttpServletResponse response = putAsServletResponse(
-                ROOT_PATH + "/workspaces/foo/datastores/bar1/external.shp", body, "application/zip");
+                ROOT_PATH + "/workspaces/gs/datastores/bar1/external.shp", body, "application/zip");
         assertEquals(500, response.getStatus());
         assertThat(response.getContentAsString(), startsWith("Error renaming zip file from "));
         // verify that the external file was not deleted
@@ -456,7 +467,7 @@ public class DataStoreFileUploadTest extends CatalogRESTTestSupport {
         String body = file.getAbsolutePath();
         // the request will fail unzipping since it is not a valid zip fail
         MockHttpServletResponse response = putAsServletResponse(
-                ROOT_PATH + "/workspaces/foo/datastores/bar2/external.shp", body, "application/zip");
+                ROOT_PATH + "/workspaces/gs/datastores/bar2/external.shp", body, "application/zip");
         assertEquals(500, response.getStatus());
         assertEquals("Error occured unzipping file", response.getContentAsString());
         // verify that the external file was not deleted
@@ -465,7 +476,7 @@ public class DataStoreFileUploadTest extends CatalogRESTTestSupport {
         assertEquals(
                 "The data directory file was not deleted",
                 Resource.Type.UNDEFINED,
-                getResourceLoader().get("data/foo/bar2/test2.zip").getType());
+                getResourceLoader().get("data/gs/bar2/test2.zip").getType());
     }
 
     @Test

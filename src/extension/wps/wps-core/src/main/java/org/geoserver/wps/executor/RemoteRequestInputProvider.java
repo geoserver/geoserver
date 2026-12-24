@@ -175,7 +175,6 @@ public class RemoteRequestInputProvider extends AbstractInputProvider {
                     .disableAutomaticRetries()
                     .disableRedirectHandling()
                     .setUserAgent("GeoServer WPS RemoteInput")
-                    .useSystemProperties()
                     .build();
         } catch (KeyManagementException | NoSuchAlgorithmException | KeyStoreException e) {
             throw new IOException(e);

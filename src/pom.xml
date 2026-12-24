@@ -109,7 +109,7 @@
     <!-- WicketStuff provides additional components and extensions for the Wicket framework,
     such as select2 integration, which is used in GeoServer's admin interface.
     This version should match the Wicket version, but may differ in patch versions. -->
-    <wicketstuff.version>10.12.0</wicketstuff.version>
+    <wicketstuff.version>10.13.0</wicketstuff.version>
     <!-- ================================ -->
     <!-- Dependency version management    -->
     <!-- ================================ -->
@@ -135,7 +135,6 @@
     <bc.fips.pkix.version>2.1.10</bc.fips.pkix.version>
     <hibernate-version>7.4.18.Final</hibernate-version>
     <httpcore.version>4.4.16</httpcore.version>
-    <httpclient.version>5.6.6</httpclient.version>
     <jacoco.version>0.8.14</jacoco.version>
     <jasypt.version>1.9.3</jasypt.version>
     <javac.version>9+181-r4173-1</javac.version>
@@ -155,7 +154,7 @@
     <postgis.jdbc.version>1.3.3</postgis.jdbc.version>
     <servlet-api.version>6.1.0</servlet-api.version>
     <xalan.version>2.7.3</xalan.version>
-    <protobuf.version>4.37.0</protobuf.version>
+    <protobuf.version>4.37.1</protobuf.version>
 
     <!-- ================================ -->
     <!-- Maven plugin configuration      -->
@@ -584,7 +583,7 @@
       <dependency>
         <groupId>org.awaitility</groupId>
         <artifactId>awaitility</artifactId>
-        <version>4.4.0</version>
+        <version>4.4.1</version>
         <scope>test</scope>
       </dependency>
       <dependency>
@@ -663,16 +662,7 @@
         <artifactId>commons-codec</artifactId>
         <version>1.23.0</version>
       </dependency>
-      <dependency>
-        <groupId>org.apache.httpcomponents.client5</groupId>
-        <artifactId>httpclient5</artifactId>
-        <version>${httpclient.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.apache.httpcomponents.client5</groupId>
-        <artifactId>httpclient5-cache</artifactId>
-        <version>${httpclient.version}</version>
-      </dependency>
+      <!--  groupId org.apache.httpcomponents.client5 should be managed in the GeoTools gt-platform-dependencies pom -->
       <!-- single asm version, shared by parboiled (css) and clickhouse-jdbc (dggs) -->
       <dependency>
         <groupId>org.ow2.asm</groupId>
@@ -1205,6 +1195,19 @@
 
   <repositories>
     <!-- Please do not add additional repositories as it slows the build down for everyone -->
+    <repository>
+      <!-- Maven asks the repositories in order for every artifact. Central comes first so the
+           many artifacts it holds do not each cost a failed request on repo.osgeo.org. -->
+      <releases>
+        <enabled>true</enabled>
+      </releases>
+      <snapshots>
+        <enabled>false</enabled>
+      </snapshots>
+      <id>central</id>
+      <name>Maven Central</name>
+      <url>https://repo.maven.apache.org/maven2</url>
+    </repository>
     <repository>
       <releases>
         <enabled>true</enabled>

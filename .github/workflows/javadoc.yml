@@ -24,7 +24,7 @@ jobs:
     strategy:
       matrix:
         include:
-          - os: ubuntu-22.04
+          - os: ubuntu-latest
             jdk: 17
             dist: 'temurin'
     steps:
@@ -38,13 +38,15 @@ jobs:
       uses: stCarolas/setup-maven@v5.1
       with:
         maven-version: 3.9.16
-    - name: Maven repository caching
-      uses: actions/cache@v6
+    - name: Restore Maven repository cache
+      uses: actions/cache/restore@v6
       with:
         path: ~/.m2/repository
-        key: gs-${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+        key: gs-maven-${{ github.base_ref }}
         restore-keys: |
-          gs-${{ runner.os }}-maven-
+          gs-maven-${{ github.base_ref }}-
+          gs-maven-main-
+        enableCrossOsArchive: true
     - name: Build GeoServer modules and extensions without tests
       run: |
         mvn --version
@@ -52,7 +54,3 @@ jobs:
     - name: Build aggregate javadocs
       run: |
         mvn -B -ntp -fae -f src/pom.xml javadoc:aggregate
-    - name: Remove SNAPSHOT jars from repository
-      if: always()
-      run: |
-        find ~/.m2/repository -name "*SNAPSHOT*" -type d | xargs rm -rf {}

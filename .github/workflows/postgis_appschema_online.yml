@@ -43,13 +43,15 @@ jobs:
         with:
           maven-version: 3.9.16
       - uses: actions/checkout@v7
-      - name: Maven repository caching
-        uses: actions/cache@v6
+      - name: Restore Maven repository cache
+        uses: actions/cache/restore@v6
         with:
           path: ~/.m2/repository
-          key: gs-${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          key: gs-maven-${{ github.base_ref }}
           restore-keys: |
-            gs-${{ runner.os }}-maven-
+            gs-maven-${{ github.base_ref }}-
+            gs-maven-main-
+          enableCrossOsArchive: true
       - name: Build GeoServer dependent modules (no tests, prepare fresh artifacts)
         run: mvn -B clean install -T1C -U --file src/pom.xml -Prelease,app-schema-online-test -DskipTests -pl :gs-app-schema-postgis-test -am -Dspotless.apply.skip=true
       - name: Build PostGIS app-schema online tests
@@ -66,7 +68,3 @@ jobs:
           driver=org.postgresql.Driver
           EOT
           mvn -B clean install -nsu --file src/pom.xml -Prelease,app-schema-online-test -pl :gs-app-schema-postgis-test -Dspotless.apply.skip=true
-      - name: Remove SNAPSHOT jars from repository
-        if: always()
-        run: |
-          find ~/.m2/repository -name "*SNAPSHOT*" -type d | xargs rm -rf {} 

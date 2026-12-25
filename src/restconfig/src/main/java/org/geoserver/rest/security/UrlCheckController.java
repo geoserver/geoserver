@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.geoserver.config.util.patch.PatchContext;
 import org.geoserver.ows.util.OwsUtils;
 import org.geoserver.rest.ResourceNotFoundException;
 import org.geoserver.rest.RestBaseController;
@@ -134,7 +135,7 @@ public class UrlCheckController extends RestBaseController {
                 verifyCheckConfiguration(providedCheck);
             }
 
-            OwsUtils.copy(providedCheck, urlCheck, urlCheck.getClass());
+            OwsUtils.copy(providedCheck, urlCheck, urlCheck.getClass(), PatchContext.getMergePolicy());
             urlCheckDao.save(urlCheck);
 
             LOGGER.log(Level.FINEST, "Edited urlCheck {0}", urlCheckName);

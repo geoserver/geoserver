@@ -8,6 +8,12 @@ package org.geoserver.security.jwtheaders.roles;
 import static org.geoserver.security.jwtheaders.JwtConfiguration.JWTHeaderRoleSource.JWT;
 import static org.geoserver.security.jwtheaders.JwtConfiguration.UserNameHeaderFormat.JSON;
 
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.JWSObject;
+import com.nimbusds.jose.Payload;
+import com.nimbusds.jose.crypto.MACSigner;
 import java.text.ParseException;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +30,18 @@ public class JwtHeadersRolesExtractorTest {
         config.setRoleConverterString(roleConverterMapString);
         config.setRolesJsonPath(path);
         return new JwtHeadersRolesExtractor(config);
+    }
+
+    /** Builds a token with the given claims, signed with a throwaway key (the extractor does not check signatures) */
+    private static String createToken(Map<String, Object> claims) throws JOSEException {
+        JWSObject jws = new JWSObject(new JWSHeader(JWSAlgorithm.HS256), new Payload(claims));
+        jws.sign(new MACSigner(new byte[32]));
+        return jws.serialize();
+    }
+
+    /** Extracts the roles from a "groups" claim with the given value */
+    private List<String> rolesFromClaim(Object value) {
+        return getExtractor(JWT.toString(), "", "groups").getRolesFromClaims(Map.of("groups", value));
     }
 
     @Test
@@ -64,6 +82,10 @@ public class JwtHeadersRolesExtractorTest {
                         .collect(Collectors.toList());
         Assert.assertEquals(1, roles.size());
         Assert.assertEquals("GeoserverAdministrator", roles.get(0));
+
+        // a plain string is a single role
+        Assert.assertEquals(
+                List.of("groupA"), getExtractor(JSON.toString(), "", "groups").getRoles("{\"groups\":\"groupA\"}"));
     }
 
     @Test
@@ -79,5 +101,71 @@ public class JwtHeadersRolesExtractorTest {
         Assert.assertTrue(getExtractor(JWT.toString(), "", null)
                 .getRolesFromClaims(claims)
                 .isEmpty());
+
+        // a plain string is a single role, a missing claim gives no roles
+        Assert.assertEquals(List.of("groupA"), rolesFromClaim("groupA"));
+        Assert.assertTrue(getExtractor(JWT.toString(), "", "missing")
+                .getRolesFromClaims(claims)
+                .isEmpty());
+    }
+
+    /** AWS Cognito custom attributes can only be strings, so a list of groups comes as "[groupA, groupB]" */
+    @Test
+    public void testBracketedStringJwt() throws JOSEException {
+        String token = createToken(Map.of("custom:groups", "[groupA, groupB]"));
+
+        JwtHeadersRolesExtractor extractor = getExtractor(JWT.toString(), "", "custom:groups");
+        Assert.assertEquals(List.of("groupA", "groupB"), extractor.getRoles(token));
+        Assert.assertEquals(List.of("groupA", "groupB"), extractor.getRoles("Bearer " + token));
+    }
+
+    @Test
+    public void testBracketedStringJson() {
+        String json = "{\"custom:groups\":\"[groupA, groupB]\"}";
+
+        JwtHeadersRolesExtractor extractor = getExtractor(JSON.toString(), "", "custom:groups");
+        Assert.assertEquals(List.of("groupA", "groupB"), extractor.getRoles(json));
+    }
+
+    @Test
+    public void testBracketedStringValidatedClaims() {
+        Map<String, Object> claims = Map.of("custom:groups", "[groupA, groupB]");
+
+        JwtHeadersRolesExtractor extractor = getExtractor(JWT.toString(), "", "custom:groups");
+        Assert.assertEquals(List.of("groupA", "groupB"), extractor.getRolesFromClaims(claims));
+    }
+
+    @Test
+    public void testBracketedStringRoleConversion() {
+        Map<String, Object> claims = Map.of("groups", "[groupA, groupB]");
+
+        JwtConfiguration config = new JwtConfiguration();
+        config.setJwtHeaderRoleSource(JWT.toString());
+        config.setRoleConverterString("groupA=ROLE_ADMINISTRATOR");
+        config.setRolesJsonPath("groups");
+
+        config.setOnlyExternalListedRoles(false);
+        Assert.assertEquals(
+                List.of("ROLE_ADMINISTRATOR", "groupB"),
+                new JwtHeadersRolesExtractor(config).getRolesFromClaims(claims));
+
+        config.setOnlyExternalListedRoles(true);
+        Assert.assertEquals(
+                List.of("ROLE_ADMINISTRATOR"), new JwtHeadersRolesExtractor(config).getRolesFromClaims(claims));
+    }
+
+    @Test
+    public void testBracketedStringEdgeCases() {
+        Assert.assertEquals(List.of(), rolesFromClaim("[]"));
+        Assert.assertEquals(List.of(), rolesFromClaim("[ ]"));
+        Assert.assertEquals(List.of("groupA"), rolesFromClaim("[groupA]"));
+        Assert.assertEquals(List.of("groupA", "groupB"), rolesFromClaim(" [ groupA ,, groupB ] "));
+    }
+
+    @Test
+    public void testUnbracketedStringNotSplit() {
+        for (String value : List.of("groupA, groupB", "[groupA", "groupA]")) {
+            Assert.assertEquals(List.of(value), rolesFromClaim(value));
+        }
     }
 }

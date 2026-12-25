@@ -65,7 +65,7 @@ You can use the standard role source options in GeoServer (`Request Header`, `Us
 |----|----|
 | Role Source | Which Role Source to use: Header containing JSON String (header contains a JSON claims object) or Header Containing JWT (header contains a Base64 JWT Access Token). |
 | Request Header attribute for Roles | Name of the header item the JSON or JWT is contained in |
-| JSON Path | Path in the JSON object or JWT claims that contains the roles. This should either be a simple string (single role) or a list of strings. |
+| JSON Path | Path in the JSON object or JWT claims that contains the roles. This should either be a simple string (single role), a list of strings, or a list written as a string in square brackets, such as `"[groupA, groupB]"` (used by AWS Cognito custom attributes). |
 
 When **Validate JWT (Access Token)** is enabled, the roles must come from the token that was validated: use `Header Containing JWT` with the same header as the user name, or take the roles from a Role Service or User Group Service. A roles header that is not the validated token, `Header Containing JSON String` and `Request Header` are refused when the filter is saved. A filter saved before this check keeps authenticating its users but takes no roles from such a header, and the GeoServer log reports it when the filter is loaded.
 

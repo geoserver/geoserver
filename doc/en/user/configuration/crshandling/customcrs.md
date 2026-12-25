@@ -147,3 +147,23 @@ The WKT definitions are still using a simple `code=WKT` pattern, for example `My
     In order to support axis order flipping for different versions of WMS/WFS, the WKT definitions in the above file should be provided in the geographic axis order, e.g., latitude/longitude, and GeoServer will take care of generating the longitude/latitude version automatically.
 
 If the above files are modified at runtime, GeoServer won't notice the changes right away. To force a reload of the custom authority definitions, issue a "reset" of the configuration, e.g., from the UI go into "Server Status" and click on the "Reset" button.
+
+## Troubleshooting EPSG:3857 (~20–25 km Y-axis shift in WMS)
+
+In some environments—typically after a server migration, upgrade, or when using legacy custom projection files—GeoServer may render `EPSG:3857` (Web Mercator) WMS layers shifted roughly **20–25 km south** of their true position, while WFS `GetFeatureInfo` responses still return accurate coordinates.
+
+### Cause
+A custom or outdated WKT definition (for example, inside `user_projections/epsg.properties`) overrides the official `EPSG:3857` code with `PROJECTION["Mercator_1SP"]`. When GeoTools encounters `Mercator_1SP` instead of `Popular Visualisation Pseudo Mercator`, it treats the projection as ellipsoidal (using the WGS84 semi-minor axis, `6356752`) rather than spherical (`6378137`), causing a significant Y-axis shift at mid-latitudes.
+
+### Solution
+Force GeoServer back to the true spherical Web Mercator definition by overriding `EPSG:3857`:
+
+1. Navigate to `<GEOSERVER_DATA_DIR>/user_projections/`.
+2. Create or edit `epsg_overrides.properties` (the exact filename is required to override official codes).
+3. Add the following single-line WKT definition:
+
+```properties
+3857=PROJCS["WGS 84 / Pseudo-Mercator",GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137.0,298.257223563,AUTHORITY["EPSG","7030"]],AUTHORITY["EPSG","6326"]],PRIMEM["Greenwich",0.0,AUTHORITY["EPSG","8901"]],UNIT["degree",0.017453292519943295],AXIS["Geodetic longitude",EAST],AXIS["Geodetic latitude",NORTH],AUTHORITY["EPSG","4326"]],PROJECTION["Popular Visualisation Pseudo Mercator",AUTHORITY["EPSG","1024"]],PARAMETER["semi_minor",6378137.0],PARAMETER["latitude_of_origin",0.0],PARAMETER["central_meridian",0.0],PARAMETER["scale_factor",1.0],PARAMETER["false_easting",0.0],PARAMETER["false_northing",0.0],UNIT["m",1.0],AXIS["Easting",EAST],AXIS["Northing",NORTH],AUTHORITY["EPSG","3857"]]
+```
+
+4. Ensure there is a trailing blank line at the end of the file, save it, and restart GeoServer.

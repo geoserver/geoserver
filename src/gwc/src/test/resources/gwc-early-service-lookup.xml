@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE beans PUBLIC "-//SPRING//DTD BEAN//EN" "http://www.springframework.org/dtd/spring-beans.dtd">
+<beans>
+  <!-- lazy-init="false" because the test application context makes beans lazy by default -->
+  <bean id="earlyServiceLookup" class="org.geoserver.gwc.dispatch.GwcServiceProxyTest$EarlyServiceLookup"
+        lazy-init="false">
+    <constructor-arg ref="geoServer"/>
+  </bean>
+</beans>

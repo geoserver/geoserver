@@ -42,7 +42,10 @@ public class RESTMonitorCallback extends DispatcherCallbackAdapter {
         if (request.getPathInfo() != null) {
             String resource = request.getPathInfo();
             final String[] pathParts = resource.split("/");
-            data.getResources().add(pathParts[pathParts.length - 1]);
+            // a path made only of slashes (e.g. "/rest/") splits into an empty array
+            if (pathParts.length > 0) {
+                data.getResources().add(pathParts[pathParts.length - 1]);
+            }
         }
         monitor.update();
     }

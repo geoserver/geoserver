@@ -114,7 +114,7 @@
     <constructor-arg ref="catalog"/>
   </bean>
 
-  <bean id="GWCDispatcherProxyService" class="org.geoserver.gwc.dispatch.GwcServiceProxy">
+  <bean id="GWCDispatcherProxyService" class="org.geoserver.gwc.dispatch.GwcServiceProxy" depends-on="geoWebCacheExtensions">
     <description>
     </description>
   </bean>

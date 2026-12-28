@@ -19,6 +19,7 @@ import org.geoserver.data.test.SystemTestData;
 import org.geoserver.test.GeoServerSystemTestSupport;
 import org.geoserver.wfs.xml.WFSXmlConfiguration;
 import org.junit.After;
+import org.w3c.dom.Document;
 
 /**
  * New Base support class for wfs tests.
@@ -126,5 +127,17 @@ public abstract class WFSTestSupport extends GeoServerSystemTestSupport {
         // set encode measures and save
         featureTypeInfo.setEncodeMeasures(encodeMeasures);
         catalog.save(featureTypeInfo);
+    }
+
+    /** The location given to a namespace by the xsi:schemaLocation of the root element, or null if there is none. */
+    protected static String getSchemaLocation(Document doc, String namespace) {
+        String schemaLocation = doc.getDocumentElement().getAttribute("xsi:schemaLocation");
+        String[] namespacesAndLocations = schemaLocation.trim().split("\\s+");
+        for (int i = 0; i + 1 < namespacesAndLocations.length; i += 2) {
+            if (namespacesAndLocations[i].equals(namespace)) {
+                return namespacesAndLocations[i + 1];
+            }
+        }
+        return null;
     }
 }

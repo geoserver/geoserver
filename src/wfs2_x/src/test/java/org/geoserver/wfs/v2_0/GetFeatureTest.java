@@ -48,6 +48,7 @@ import org.geoserver.wfs.WFSException;
 import org.geoserver.wfs.WFSInfo;
 import org.geotools.filter.v2_0.FES;
 import org.geotools.gml3.v3_2.GML;
+import org.geotools.util.Version;
 import org.geotools.wfs.v2_0.WFS;
 import org.junit.After;
 import org.junit.Before;
@@ -1481,6 +1482,57 @@ public class GetFeatureTest extends WFS20TestSupport {
 
         assertXpathEvaluatesTo("1", "count(//wfs:FeatureCollection/wfs:member/cdf:Fifteen)", doc);
         assertXpathEvaluatesTo("Fifteen.2", "//wfs:FeatureCollection/wfs:member/cdf:Fifteen/@gml:id", doc);
+    }
+
+    @Test
+    public void testGML32SchemaLocation() throws Exception {
+        Document doc =
+                getAsDOM("wfs?request=GetFeature&typeNames=cdf:Fifteen&version=2.0.0&service=wfs&outputFormat=gml32");
+
+        assertEquals(fifteenSchema("2.0.0"), getSchemaLocation(doc, MockData.CDF_URI));
+    }
+
+    @Test
+    public void testWfs11GML32SchemaLocation() throws Exception {
+        Document doc =
+                getAsDOM("wfs?request=GetFeature&typeName=cdf:Fifteen&version=1.1.0&service=wfs&outputFormat=gml32");
+
+        assertEquals(fifteenSchema("1.1.0"), getSchemaLocation(doc, MockData.CDF_URI));
+    }
+
+    @Test
+    public void testWfs10GML32SchemaLocation() throws Exception {
+        Document doc =
+                getAsDOM("wfs?request=GetFeature&typeName=cdf:Fifteen&version=1.0.0&service=wfs&outputFormat=gml32");
+
+        assertEquals(fifteenSchema("1.0.0"), getSchemaLocation(doc, MockData.CDF_URI));
+    }
+
+    // WFS 2.0.0 has GML 3.2 as default, and the schema link must not depend on it being enabled
+    @Test
+    public void testGML32SchemaWfs20Disabled() throws Exception {
+        WFSInfo wfs = getGeoServer().getService(WFSInfo.class);
+        Version wfs20 = new Version("2.0.0");
+        wfs.getDisabledVersions().add(wfs20);
+        getGeoServer().save(wfs);
+        try {
+            Document doc = getAsDOM(
+                    "wfs?request=GetFeature&typeName=cdf:Fifteen&version=1.1.0&service=wfs&outputFormat=gml32");
+
+            String schemaUrl = getSchemaLocation(doc, MockData.CDF_URI);
+            String schema = getAsString(schemaUrl.substring("http://localhost:8080/geoserver/".length()));
+            assertThat(schema, containsString("schemas/gml/3.2.1/gml.xsd"));
+        } finally {
+            wfs.getDisabledVersions().remove(wfs20);
+            getGeoServer().save(wfs);
+        }
+    }
+
+    private static String fifteenSchema(String version) {
+        return "http://localhost:8080/geoserver/wfs?service=WFS&version="
+                + version
+                + "&request=DescribeFeatureType&outputFormat=application%2Fgml%2Bxml%3B%20version%3D3.2"
+                + "&typeName=cdf%3AFifteen";
     }
 
     @Test

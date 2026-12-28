@@ -172,6 +172,11 @@ public class GML32OutputFormat extends BaseGML3OutputFormat {
     }
 
     @Override
+    protected String getDescribeFeatureTypeOutputFormat() {
+        return "application/gml+xml; version=3.2";
+    }
+
+    @Override
     protected DOMSource getXSLT() {
         return GML32OutputFormat.xslt;
     }

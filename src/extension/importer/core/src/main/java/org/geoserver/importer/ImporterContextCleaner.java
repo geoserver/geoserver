@@ -6,6 +6,7 @@ package org.geoserver.importer;
 
 import java.util.Date;
 import java.util.TimerTask;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.geotools.util.logging.Logging;
 
@@ -21,6 +22,15 @@ public class ImporterContextCleaner extends TimerTask {
 
     @Override
     public void run() {
+        // The scheduler cancels all the following runs when this method throws
+        try {
+            removeExpiredContexts();
+        } catch (Exception e) {
+            LOGGER.log(Level.WARNING, e, () -> "Failed to remove the expired import contexts");
+        }
+    }
+
+    private void removeExpiredContexts() {
         ImportStore store = importer.getStore();
         ImporterInfo config = importer.getConfiguration();
 

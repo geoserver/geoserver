@@ -6,7 +6,6 @@
 package org.geoserver.importer.job;
 
 import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -21,10 +20,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.apache.commons.io.FileUtils;
 import org.geoserver.importer.ImportContext;
 import org.geoserver.importer.Importer;
 import org.geoserver.platform.GeoServerExtensions;
-import org.geoserver.util.IOUtils;
 import org.geotools.util.logging.Logging;
 
 public class JobQueue {
@@ -63,54 +62,70 @@ public class JobQueue {
                 }
             };
 
+    /** Time between two runs of the job cleaner. Tests shorten it. */
+    static long cleanerPeriodMillis = 60_000;
+
     /** job cleaner */
     ScheduledExecutorService cleaner = Executors.newSingleThreadScheduledExecutor();
 
     {
         cleaner.scheduleAtFixedRate(
                 () -> {
-                    List<Long> toremove = new ArrayList<>();
-                    for (Map.Entry<Long, Task<?>> e : jobs.entrySet()) {
-                        if (e.getValue().isCancelled()
-                                || (e.getValue()
-                                        .isDone() /* AF: This condition is never verified ?!? && e.getValue().isRecieved() */)) {
-                            try {
-                                ImportContext context =
-                                        (ImportContext) e.getValue().get();
-
-                                if (context.getState() == ImportContext.State.COMPLETE && context.isEmpty()) {
-                                    context.unlockUploadFolder(context.getUploadDirectory());
-                                    toremove.add(e.getKey());
-                                }
-                            } catch (Exception ex) {
-                                LOGGER.log(Level.INFO, ex.getMessage(), ex);
-                            }
-                        }
-                    }
-                    for (Long l : toremove) {
-                        jobs.remove(l);
-                    }
-
-                    final Importer importer = GeoServerExtensions.bean(Importer.class);
-                    File[] files = importer.getUploadRoot().listFiles();
-                    if (files != null) {
-                        for (File f : files) {
-                            if (f.isDirectory() && new File(f, ".clean-me").exists()) {
-                                try {
-                                    IOUtils.delete(f);
-                                } catch (IOException e) {
-                                    LOGGER.log(
-                                            Level.WARNING,
-                                            "It was not possible to cleanup Importer temporary folder " + f,
-                                            e);
-                                }
-                            }
-                        }
+                    // The scheduler cancels all the following runs when this task throws
+                    try {
+                        removeCompletedJobs();
+                        deleteMarkedFolders();
+                    } catch (Exception e) {
+                        LOGGER.log(Level.WARNING, e, () -> "Failed to clean up the importer jobs and upload folders");
                     }
                 },
-                60,
-                60,
-                TimeUnit.SECONDS);
+                cleanerPeriodMillis,
+                cleanerPeriodMillis,
+                TimeUnit.MILLISECONDS);
+    }
+
+    /** Removes the jobs whose import is complete and has no layer left. */
+    private void removeCompletedJobs() {
+        List<Long> toremove = new ArrayList<>();
+        for (Map.Entry<Long, Task<?>> e : jobs.entrySet()) {
+            if (e.getValue().isCancelled()
+                    || (e.getValue()
+                            .isDone() /* AF: This condition is never verified ?!? && e.getValue().isRecieved() */)) {
+                try {
+                    ImportContext context = (ImportContext) e.getValue().get();
+
+                    if (context.getState() == ImportContext.State.COMPLETE && context.isEmpty()) {
+                        context.unlockUploadFolder(context.getUploadDirectory());
+                        toremove.add(e.getKey());
+                    }
+                } catch (Exception ex) {
+                    LOGGER.log(Level.INFO, ex.getMessage(), ex);
+                }
+            }
+        }
+        for (Long l : toremove) {
+            jobs.remove(l);
+        }
+    }
+
+    /** Deletes the folders of the upload root that are marked for cleaning. */
+    void deleteMarkedFolders() {
+        final Importer importer = GeoServerExtensions.bean(Importer.class);
+        File[] files = importer.getUploadRoot().listFiles();
+        if (files != null) {
+            for (File f : files) {
+                if (f.isDirectory() && new File(f, ".clean-me").exists()) {
+                    try {
+                        FileUtils.deleteDirectory(f);
+                    } catch (Exception e) {
+                        // The other job queue, or another node, can delete the same folder first
+                        if (f.exists()) {
+                            LOGGER.log(Level.WARNING, "Failed to delete the importer upload folder " + f, e);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     public Long submit(Job<?> task) {

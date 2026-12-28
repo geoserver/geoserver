@@ -99,7 +99,7 @@ Once the workspace is created, we are ready to add a new store. The store tells 
 
 1.  Connection parameters are used to establish the connection with your database. As GeoPackage is a file based database this will primarily consist of the geopackage location.
 
-2.  Under **Connection Parameters**, browse to the location **URL** of the geopackage, in our example **`data/ne.shp`**.
+2.  Under **Connection Parameters**, browse to the location **URL** of the geopackage, in our example **`data/ne/natural_earth.gpkg`**.
 
     ![](images/connection_browse.png)
 

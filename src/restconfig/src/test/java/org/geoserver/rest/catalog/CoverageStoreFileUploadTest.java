@@ -159,6 +159,18 @@ public class CoverageStoreFileUploadTest extends CatalogRESTTestSupport {
         assertArrayEquals(tiff, recorder.disposedContents.get(0));
     }
 
+    @Test
+    public void testWorldImageUploadMissingWorkspace() throws Exception {
+        byte[] bytes = FileUtils.readFileToByteArray(URLs.urlToFile(getClass().getResource("test-data/usa.zip")));
+        MockHttpServletResponse eek = putAsServletResponse(
+                ROOT_PATH + "/workspaces/missing/coveragestores/missing/file.worldimage", bytes, "application/zip");
+        assertEquals("missing workspace should 404", 404, eek.getStatus());
+        assertNull(getCatalog().getCoverageStoreByName("missing"));
+        assertEquals(
+                Resource.Type.UNDEFINED,
+                getResourceLoader().get("data/missing/missing").getType());
+    }
+
     /** uploads a file with an invalid file type (ELF). Should throw. */
     @Test
     public void testInvalidFileUpload() throws Exception {
@@ -820,7 +832,7 @@ public class CoverageStoreFileUploadTest extends CatalogRESTTestSupport {
         String body = file.getAbsolutePath();
         // the request will fail since it won't attempt to copy a directory
         MockHttpServletResponse response = putAsServletResponse(
-                ROOT_PATH + "/workspaces/foo/coveragestores/bar/external.worldimage", body, "application/zip");
+                ROOT_PATH + "/workspaces/gs/coveragestores/bar/external.worldimage", body, "application/zip");
         assertEquals(500, response.getStatus());
         assertThat(response.getContentAsString(), startsWith("Error renaming zip file from "));
         // verify that the external file was not deleted
@@ -833,10 +845,10 @@ public class CoverageStoreFileUploadTest extends CatalogRESTTestSupport {
         File file1 = temp.newFile("test1.zip");
         String body = file1.getAbsolutePath();
         // create the file in the data directory
-        File file2 = getResourceLoader().createDirectory("data/foo/bar1/test1.zip");
+        File file2 = getResourceLoader().createDirectory("data/gs/bar1/test1.zip");
         // the request will fail since it won't overwrite an existing zip file
         MockHttpServletResponse response = putAsServletResponse(
-                ROOT_PATH + "/workspaces/foo/coveragestores/bar1/external.worldimage", body, "application/zip");
+                ROOT_PATH + "/workspaces/gs/coveragestores/bar1/external.worldimage", body, "application/zip");
         assertEquals(500, response.getStatus());
         assertThat(response.getContentAsString(), startsWith("Error renaming zip file from "));
         // verify that the external file was not deleted
@@ -852,7 +864,7 @@ public class CoverageStoreFileUploadTest extends CatalogRESTTestSupport {
         String body = file.getAbsolutePath();
         // the request will fail unzipping since it is not a valid zip fail
         MockHttpServletResponse response = putAsServletResponse(
-                ROOT_PATH + "/workspaces/foo/coveragestores/bar2/external.worldimage", body, "application/zip");
+                ROOT_PATH + "/workspaces/gs/coveragestores/bar2/external.worldimage", body, "application/zip");
         assertEquals(500, response.getStatus());
         assertEquals("Error occured unzipping file", response.getContentAsString());
         // verify that the external file was not deleted
@@ -861,7 +873,7 @@ public class CoverageStoreFileUploadTest extends CatalogRESTTestSupport {
         assertEquals(
                 "The data directory file was not deleted",
                 Resource.Type.UNDEFINED,
-                getResourceLoader().get("data/foo/bar2/test2.zip").getType());
+                getResourceLoader().get("data/gs/bar2/test2.zip").getType());
     }
 
     @Test

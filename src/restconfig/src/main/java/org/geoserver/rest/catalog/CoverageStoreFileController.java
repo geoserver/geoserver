@@ -21,6 +21,7 @@ import org.geoserver.catalog.CoverageInfo;
 import org.geoserver.catalog.CoverageStoreInfo;
 import org.geoserver.catalog.LayerInfo;
 import org.geoserver.catalog.SingleGridCoverage2DReader;
+import org.geoserver.catalog.WorkspaceInfo;
 import org.geoserver.data.util.CoverageStoreUtils;
 import org.geoserver.platform.resource.Resource;
 import org.geoserver.platform.resource.Resource.Type;
@@ -136,6 +137,7 @@ public class CoverageStoreFileController extends AbstractStoreUploadController {
             throws IOException {
 
         Format coverageFormat = getCoverageFormat(format);
+        WorkspaceInfo workspace = getExistingWorkspace(workspaceName);
 
         CoverageStoreInfo info = catalog.getCoverageStoreByName(workspaceName, storeName);
         if (info != null) {
@@ -150,7 +152,7 @@ public class CoverageStoreFileController extends AbstractStoreUploadController {
 
         // create a builder to help build catalog objects
         CatalogBuilder builder = new CatalogBuilder(catalog);
-        builder.setWorkspace(catalog.getWorkspaceByName(workspaceName));
+        builder.setWorkspace(workspace);
 
         // create the coverage store
         boolean add = false;

@@ -10,8 +10,10 @@ import java.util.List;
 import java.util.logging.Logger;
 import org.apache.commons.io.FilenameUtils;
 import org.geoserver.catalog.Catalog;
+import org.geoserver.catalog.WorkspaceInfo;
 import org.geoserver.platform.resource.Resource;
 import org.geoserver.platform.resource.Resources;
+import org.geoserver.rest.ResourceNotFoundException;
 import org.geoserver.rest.RestException;
 import org.geoserver.rest.util.RESTFileValidatorCallback;
 import org.geoserver.rest.util.RESTUtils;
@@ -43,6 +45,14 @@ public abstract class AbstractStoreUploadController extends AbstractCatalogContr
 
     public AbstractStoreUploadController(Catalog catalog) {
         super(catalog);
+    }
+
+    protected WorkspaceInfo getExistingWorkspace(String workspaceName) {
+        WorkspaceInfo workspace = catalog.getWorkspaceByName(workspaceName);
+        if (workspace == null) {
+            throw new ResourceNotFoundException("No such workspace: " + workspaceName);
+        }
+        return workspace;
     }
 
     /** */

@@ -53,6 +53,27 @@ The following configuration allows anonymous access when the `GET` (read) method
 /**;POST,PUT,DELETE=TRUSTED_ROLE
 ```
 
+### Workspace administrator access
+
+The following configuration allows logged-in users to navigate from `/rest` to the workspaces they administer:
+
+```
+/rest;GET,HEAD=ROLE_AUTHENTICATED
+/rest.*;GET,HEAD=ROLE_AUTHENTICATED
+/rest/workspaces;GET,HEAD=ROLE_AUTHENTICATED
+/rest/workspaces.*;GET,HEAD=ROLE_AUTHENTICATED
+/rest/workspaces/**;GET,HEAD,POST,PUT,DELETE=ROLE_AUTHENTICATED
+/**;GET,HEAD,OPTIONS=ROLE_ADMINISTRATOR
+/**;POST,DELETE,PUT=ROLE_ADMINISTRATOR
+```
+
+Workspace administrators are defined by [layer security](layer.md) admin (`a`) rules, for example `sf.*.a=SF_ADMIN`. Workspace REST requests only show workspaces the user can administer:
+
+* A user with role `SF_ADMIN` lists only `sf` in `/rest/workspaces`, and can manage its stores, layers and styles.
+* Other logged-in users list no workspaces, and receive 404 for `/rest/workspaces/sf`.
+
+The `/rest` index only links to endpoints the user is allowed to `GET`, and the welcome page lists the REST service when the user is allowed to `GET` `/rest`.
+
 ### Securing a specific resource
 
 The following configuration forces authentication for access to a particular resource (in this case a feature type):

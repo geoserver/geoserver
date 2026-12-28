@@ -20,12 +20,15 @@ import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.geoserver.config.util.XStreamPersister;
+import org.geoserver.platform.GeoServerExtensions;
 import org.geoserver.rest.converters.FreemarkerHTMLMessageConverter;
 import org.geoserver.rest.converters.XStreamMessageConverter;
 import org.geoserver.rest.wrapper.RestHttpInputWrapper;
 import org.geoserver.rest.wrapper.RestListWrapper;
 import org.geoserver.rest.wrapper.RestWrapper;
 import org.geoserver.rest.wrapper.RestWrapperAdapter;
+import org.geoserver.security.GeoServerSecurityFilterChainProxy;
+import org.geoserver.security.RESTfulDefinitionSource;
 import org.geoserver.template.TemplateUtils;
 import org.geotools.util.SuppressFBWarnings;
 import org.geotools.util.logging.Logging;
@@ -34,6 +37,8 @@ import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpInputMessage;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageConverter;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.servlet.HandlerMapping;
@@ -295,6 +300,15 @@ public abstract class RestBaseController implements RequestBodyAdvice {
      * <p>Subclasses should override this to implement custom functionality
      */
     public void configureFreemarker(FreemarkerHTMLMessageConverter converter, Template template) {}
+
+    /** Determines if rest.properties allows the current user to GET the path. */
+    protected boolean canGet(String path) {
+        if (!GeoServerSecurityFilterChainProxy.isSecurityEnabledForCurrentRequest()) {
+            return true;
+        }
+        Authentication user = SecurityContextHolder.getContext().getAuthentication();
+        return GeoServerExtensions.bean(RESTfulDefinitionSource.class).isAllowed(user, ROOT_PATH + "/" + path, "GET");
+    }
 
     /**
      * Returns the result of RequestContextHolder#getRequestAttributes() making sure the result is not null, throwing an

@@ -39,7 +39,7 @@ public class IndexController extends RestBaseController {
     private RequestMappingHandlerMapping requestMappingHandlerMapping;
 
     @GetMapping(
-            value = {"", "index"},
+            value = "",
             produces = {MediaType.TEXT_HTML_VALUE})
     public RestWrapper get() {
 
@@ -81,7 +81,7 @@ public class IndexController extends RestBaseController {
                             if (path.endsWith("/**")) {
                                 path = path.substring(0, path.length() - 3);
                             }
-                            if (!path.isEmpty()) {
+                            if (!path.isEmpty() && canGet(path)) {
                                 s.add(path);
                             }
                         }

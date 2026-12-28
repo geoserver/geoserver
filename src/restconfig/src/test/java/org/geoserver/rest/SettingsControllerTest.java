@@ -5,12 +5,14 @@
 package org.geoserver.rest;
 
 import static org.custommonkey.xmlunit.XMLAssert.assertXpathEvaluatesTo;
+import static org.geoserver.rest.RestBaseController.ROOT_PATH;
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.geoserver.config.ContactInfo;
 import org.geoserver.config.CoverageAccessInfo;
@@ -642,5 +644,135 @@ public class SettingsControllerTest extends CatalogRESTTestSupport {
         JSONObject email = contactInfo.getJSONObject("internationalContactEmail");
         assertEquals("claudius.ptolomaeus@gmail.com", email.getString("ar-EG"));
         assertEquals("alexander.von.humboldt@erdkunde.com", email.getString("de"));
+    }
+
+    @Test
+    public void testPutGlobalProxyBaseUrlOnlyAsJSON() throws Exception {
+        initPartialSettings(geoServer.getGlobal().getSettings());
+        long updateSequence = geoServer.getGlobal().getUpdateSequence();
+
+        String json = "{'global':{'settings':{'proxyBaseUrl':'https://proxy.example.com/geoserver'}}}";
+        assertEquals(
+                200,
+                putAsServletResponse(ROOT_PATH + "/settings", json, "text/json").getStatus());
+
+        GeoServerInfo global = geoServer.getGlobal();
+        assertEquals("https://proxy.example.com/geoserver", global.getSettings().getProxyBaseUrl());
+        assertPartialSettingsRetained(global.getSettings());
+        assertTrue(global.getUpdateSequence() >= updateSequence);
+    }
+
+    @Test
+    public void testPutGlobalProxyBaseUrlOnlyAsXML() throws Exception {
+        initPartialSettings(geoServer.getGlobal().getSettings());
+
+        String xml = "<global><settings><proxyBaseUrl>https://proxy.example.com/geoserver</proxyBaseUrl>"
+                + "</settings></global>";
+        assertEquals(
+                200,
+                putAsServletResponse(ROOT_PATH + "/settings", xml, "text/xml").getStatus());
+
+        SettingsInfo settings = geoServer.getGlobal().getSettings();
+        assertEquals("https://proxy.example.com/geoserver", settings.getProxyBaseUrl());
+        assertPartialSettingsRetained(settings);
+    }
+
+    @Test
+    public void testPutGlobalWithoutSettings() throws Exception {
+        initPartialSettings(geoServer.getGlobal().getSettings());
+        GeoServerInfo global = geoServer.getGlobal();
+        global.getCoverageAccess().setCorePoolSize(3);
+        geoServer.save(global);
+
+        String json = "{'global':{'featureTypeCacheSize':50,'coverageAccess':{'maxPoolSize':7}}}";
+        assertEquals(
+                200,
+                putAsServletResponse(ROOT_PATH + "/settings", json, "text/json").getStatus());
+
+        global = geoServer.getGlobal();
+        assertEquals(50, global.getFeatureTypeCacheSize());
+        assertEquals(7, global.getCoverageAccess().getMaxPoolSize());
+        assertEquals(3, global.getCoverageAccess().getCorePoolSize());
+        assertEquals("http://proxy.url", global.getSettings().getProxyBaseUrl());
+        assertPartialSettingsRetained(global.getSettings());
+    }
+
+    @Test
+    public void testPutLocalProxyBaseUrlOnlyAsJSON() throws Exception {
+        initPartialSettings(getLocalSettings());
+
+        String json = "{'settings':{'proxyBaseUrl':'https://proxy.example.com/geoserver'}}";
+        assertEquals(
+                200,
+                putAsServletResponse(ROOT_PATH + "/workspaces/sf/settings", json, "text/json")
+                        .getStatus());
+
+        SettingsInfo settings = getLocalSettings();
+        assertEquals("https://proxy.example.com/geoserver", settings.getProxyBaseUrl());
+        assertPartialSettingsRetained(settings);
+    }
+
+    @Test
+    public void testPutLocalPartialContactAsXML() throws Exception {
+        initPartialSettings(getLocalSettings());
+
+        String xml = "<settings><contact><contactPerson>Cartographer</contactPerson></contact></settings>";
+        assertEquals(
+                200,
+                putAsServletResponse(ROOT_PATH + "/workspaces/sf/settings", xml, "text/xml")
+                        .getStatus());
+
+        ContactInfo contact = getLocalSettings().getContact();
+        assertEquals("Cartographer", contact.getContactPerson());
+        assertEquals("OSGeo", contact.getContactOrganization());
+    }
+
+    @Test
+    public void testPutLocalExplicitNullAsJSON() throws Exception {
+        initPartialSettings(getLocalSettings());
+
+        String json = "{'settings':{'onlineResource':null,'contact':{'contactOrganization':null}}}";
+        assertEquals(
+                200,
+                putAsServletResponse(ROOT_PATH + "/workspaces/sf/settings", json, "text/json")
+                        .getStatus());
+
+        SettingsInfo settings = getLocalSettings();
+        assertNull(settings.getOnlineResource());
+        assertNull(settings.getContact().getContactOrganization());
+        assertEquals("Claudius Ptolomaeus", settings.getContact().getContactPerson());
+        assertEquals(6, settings.getNumDecimals());
+    }
+
+    private SettingsInfo getLocalSettings() {
+        return geoServer.getSettings(getCatalog().getWorkspaceByName("sf"));
+    }
+
+    private void initPartialSettings(SettingsInfo settings) {
+        ContactInfo contact = new ContactInfoImpl();
+        contact.setContactPerson("Claudius Ptolomaeus");
+        contact.setContactOrganization("OSGeo");
+        settings.setContact(contact);
+        settings.setCharset("UTF-8");
+        settings.setNumDecimals(6);
+        settings.setOnlineResource("http://geoserver.org");
+        settings.setProxyBaseUrl("http://proxy.url");
+        settings.setVerbose(true);
+        if (settings.getWorkspace() == null) {
+            GeoServerInfo global = geoServer.getGlobal();
+            global.setSettings(settings);
+            geoServer.save(global);
+        } else {
+            geoServer.save(settings);
+        }
+    }
+
+    private void assertPartialSettingsRetained(SettingsInfo settings) {
+        assertEquals("UTF-8", settings.getCharset());
+        assertEquals(6, settings.getNumDecimals());
+        assertEquals("http://geoserver.org", settings.getOnlineResource());
+        assertTrue(settings.isVerbose());
+        assertEquals("Claudius Ptolomaeus", settings.getContact().getContactPerson());
+        assertEquals("OSGeo", settings.getContact().getContactOrganization());
     }
 }

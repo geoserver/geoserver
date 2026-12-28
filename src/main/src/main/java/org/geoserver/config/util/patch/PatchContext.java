@@ -6,10 +6,12 @@ package org.geoserver.config.util.patch;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import org.apache.commons.lang3.StringUtils;
+import org.geoserver.ows.util.OwsUtils;
 import org.geoserver.ows.util.PropertyCopyPolicy;
 
 /**
@@ -46,6 +48,69 @@ public final class PatchContext {
             }
 
             return newValue;
+        }
+    }
+
+    /**
+     * Copy policy to be used during REST patch processing, which only copies properties present in the XML/JSON (or
+     * explicitly set to null), and merges nested objects of the configured types into the existing ones rather than
+     * replacing them. Checking for presence covers primitive properties, which XStream leaves at {@code 0} or
+     * {@code false} when missing from the payload.
+     */
+    private static class PatchMergeCopyPolicy implements PropertyCopyPolicy {
+
+        private final List<Class<?>> mergeTypes;
+
+        PatchMergeCopyPolicy(Class<?>... mergeTypes) {
+            this.mergeTypes = List.of(mergeTypes);
+        }
+
+        @Override
+        public boolean shouldCopy(String propertyName, Object source, Object target, Object newValue) {
+            PatchContext pc = PatchContext.get();
+            if (pc == null) return newValue != null;
+            if (pc.isExplicitNull(source.getClass(), propertyName)) return true;
+            return newValue != null && pc.isPresent(source.getClass(), propertyName);
+        }
+
+        @Override
+        public Object mapValue(String propertyName, Object source, Object target, Object newValue) {
+            PatchContext pc = PatchContext.get();
+            if (pc != null && pc.isExplicitNull(source.getClass(), propertyName)) {
+                return null;
+            }
+            Class<?> mergeType = getMergeType(newValue);
+            Object current = mergeType != null ? OwsUtils.get(target, propertyName) : null;
+            if (current == null) {
+                return newValue;
+            }
+            OwsUtils.copy(newValue, current, mergeType, this);
+            return current;
+        }
+
+        private Class<?> getMergeType(Object value) {
+            return mergeTypes.stream()
+                    .filter(t -> t.isInstance(value))
+                    .findFirst()
+                    .orElse(null);
+        }
+    }
+
+    /**
+     * Copy policy for payloads pre-filled from the stored object, which copies like {@link PatchCopyPolicy} and merges
+     * nested objects of the configured types like {@link PatchMergeCopyPolicy}.
+     */
+    private static class PatchCopyMergePolicy extends PatchCopyPolicy {
+
+        private final PatchMergeCopyPolicy merge;
+
+        PatchCopyMergePolicy(Class<?>... mergeTypes) {
+            this.merge = new PatchMergeCopyPolicy(mergeTypes);
+        }
+
+        @Override
+        public Object mapValue(String propertyName, Object source, Object target, Object newValue) {
+            return merge.mapValue(propertyName, source, target, newValue);
         }
     }
 
@@ -98,6 +163,9 @@ public final class PatchContext {
      */
     private final Set<MemberKey> explicitNullMembers = new HashSet<>();
 
+    /** Set of member keys (owner class + real member name) found in the XML/JSON payload. */
+    private final Set<MemberKey> presentMembers = new HashSet<>();
+
     /**
      * Since PatchTrackingMapper.realMember is called after the value is deserialized, we may detect explicit nulls in
      * the XML/JSON before we know which member they correspond to. In that case we keep track of the serialized paths
@@ -114,6 +182,28 @@ public final class PatchContext {
      */
     public static PropertyCopyPolicy getCopyPolicy() {
         return PatchContext.isActive() ? PatchContext.PATCH_COPY_POLICY : PropertyCopyPolicy.DEFAULT_POLICY;
+    }
+
+    /**
+     * Returns the copy policy for a REST PUT whose payload was pre-filled from the stored object: copies non-null
+     * values, or explicitly set to null, and merges nested objects of the given types property by property.
+     *
+     * @param mergeTypes the types of nested objects to merge into the existing ones, rather than replace
+     * @return the merge policy if a patch context is active, {@link PropertyCopyPolicy#DEFAULT_POLICY} otherwise
+     */
+    public static PropertyCopyPolicy getCopyPolicy(Class<?>... mergeTypes) {
+        return PatchContext.isActive() ? new PatchCopyMergePolicy(mergeTypes) : PropertyCopyPolicy.DEFAULT_POLICY;
+    }
+
+    /**
+     * Returns the copy policy for a REST PUT that only copies the properties present in the XML/JSON, or explicitly set
+     * to null, and merges nested objects of the given types property by property.
+     *
+     * @param mergeTypes the types of nested objects to merge into the existing ones, rather than replace
+     * @return the merge policy if a patch context is active, {@link PropertyCopyPolicy#DEFAULT_POLICY} otherwise
+     */
+    public static PropertyCopyPolicy getMergePolicy(Class<?>... mergeTypes) {
+        return PatchContext.isActive() ? new PatchMergeCopyPolicy(mergeTypes) : PropertyCopyPolicy.DEFAULT_POLICY;
     }
 
     /**
@@ -141,6 +231,7 @@ public final class PatchContext {
 
         MemberKey key = new MemberKey(ownerType, realMember);
         pathToMember.put(currentSerializedPath, key);
+        presentMembers.add(key);
 
         // resolve pending explicit nulls
         if (pendingNullPaths.remove(currentSerializedPath)) {
@@ -171,12 +262,24 @@ public final class PatchContext {
      * @return
      */
     public boolean isExplicitNull(Class<?> ownerType, String property) {
-        if (property == null || property.isEmpty()) return false;
+        return explicitNullMembers.contains(memberKey(ownerType, property));
+    }
+
+    /**
+     * Checks if the given member (owner class + member name) was present in the XML/JSON payload, either with a value
+     * or explicitly set to null.
+     */
+    public boolean isPresent(Class<?> ownerType, String property) {
+        return presentMembers.contains(memberKey(ownerType, property));
+    }
+
+    private static MemberKey memberKey(Class<?> ownerType, String property) {
+        if (property == null || property.isEmpty()) return new MemberKey(ownerType, "");
         if (Character.isUpperCase(property.charAt(0)) && !StringUtils.isAllUpperCase(property)) {
             // OWSUtils uses property names starting with uppercase, normalize it
             property = Character.toLowerCase(property.charAt(0)) + property.substring(1);
         }
-        return explicitNullMembers.contains(new MemberKey(ownerType, property));
+        return new MemberKey(ownerType, property);
     }
 
     /** Simple key class for identifying a member by its owner class and property name */

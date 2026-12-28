@@ -241,7 +241,7 @@ public class CatalogBuilder {
      * <p>Null values from the <tt>update</tt> object are ignored.
      */
     <T> void update(T original, T update, Class<T> clazz) {
-        PropertyCopyPolicy copyPolicy = PatchContext.getCopyPolicy();
+        PropertyCopyPolicy copyPolicy = PatchContext.getCopyPolicy(AttributionInfo.class, LegendInfo.class);
         OwsUtils.copy(update, original, clazz, copyPolicy);
     }
 

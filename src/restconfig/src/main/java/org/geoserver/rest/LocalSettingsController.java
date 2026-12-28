@@ -13,7 +13,9 @@ import org.geoserver.config.GeoServer;
 import org.geoserver.config.SettingsInfo;
 import org.geoserver.config.impl.SettingsInfoImpl;
 import org.geoserver.config.util.XStreamPersister;
+import org.geoserver.config.util.patch.PatchContext;
 import org.geoserver.ows.util.OwsUtils;
+import org.geoserver.ows.util.PropertyCopyPolicy;
 import org.geoserver.rest.converters.XStreamMessageConverter;
 import org.geoserver.rest.util.MediaTypeExtensions;
 import org.geoserver.rest.wrapper.RestWrapper;
@@ -94,7 +96,8 @@ public class LocalSettingsController extends AbstractGeoServerController {
             geoServer.add(settingsInfo);
             geoServer.save(geoServer.getSettings(workspaceInfo));
         } else {
-            OwsUtils.copy(settingsInfo, original, SettingsInfo.class);
+            PropertyCopyPolicy copyPolicy = PatchContext.getMergePolicy(ContactInfo.class);
+            OwsUtils.copy(settingsInfo, original, SettingsInfo.class, copyPolicy);
             original.setWorkspace(workspaceInfo);
             geoServer.save(original);
         }

@@ -12,6 +12,8 @@ import org.geoserver.config.CoverageAccessInfo;
 import org.geoserver.config.GeoServer;
 import org.geoserver.config.GeoServerInfo;
 import org.geoserver.config.ImageProcessingInfo;
+import org.geoserver.config.SettingsInfo;
+import org.geoserver.config.UserDetailsDisplaySettingsInfo;
 import org.geoserver.config.util.XStreamPersister;
 import org.geoserver.config.util.patch.PatchContext;
 import org.geoserver.ows.util.OwsUtils;
@@ -61,7 +63,12 @@ public class SettingsController extends AbstractGeoServerController {
             })
     public void settingsPut(@RequestBody GeoServerInfo geoServerInfo) {
         GeoServerInfo original = geoServer.getGlobal();
-        PropertyCopyPolicy copyPolicy = PatchContext.getCopyPolicy();
+        PropertyCopyPolicy copyPolicy = PatchContext.getMergePolicy(
+                SettingsInfo.class,
+                ContactInfo.class,
+                ImageProcessingInfo.class,
+                CoverageAccessInfo.class,
+                UserDetailsDisplaySettingsInfo.class);
         OwsUtils.copy(geoServerInfo, original, GeoServerInfo.class, copyPolicy);
         geoServer.save(original);
     }

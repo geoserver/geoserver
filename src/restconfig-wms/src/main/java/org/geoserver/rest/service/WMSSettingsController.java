@@ -7,6 +7,7 @@ package org.geoserver.rest.service;
 
 import java.lang.reflect.Type;
 import java.util.Map;
+import org.geoserver.catalog.MetadataLinkInfo;
 import org.geoserver.catalog.WorkspaceInfo;
 import org.geoserver.config.GeoServer;
 import org.geoserver.config.ServiceInfo;
@@ -16,6 +17,7 @@ import org.geoserver.rest.converters.XStreamMessageConverter;
 import org.geoserver.rest.util.MediaTypeExtensions;
 import org.geoserver.wms.WMSInfo;
 import org.geoserver.wms.WMSXStreamLoader;
+import org.geoserver.wms.WatermarkInfo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
@@ -37,7 +39,7 @@ public class WMSSettingsController extends ServiceSettingsController<WMSInfo> {
 
     @Autowired
     public WMSSettingsController(GeoServer geoServer) {
-        super(geoServer, WMSInfo.class);
+        super(geoServer, WMSInfo.class, MetadataLinkInfo.class, WatermarkInfo.class);
     }
 
     @Override

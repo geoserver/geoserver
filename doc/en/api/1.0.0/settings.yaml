@@ -137,7 +137,7 @@ paths:
       tags:
         - "Settings"
       summary: Update settings
-      description: Updates global settings on the server.
+      description: Updates global settings on the server. Only the properties provided are updated; nested content are merged with the existing values.
 
       parameters:
         - name: settingsBody
@@ -218,7 +218,7 @@ paths:
       tags:
         - "Settings"
       summary: Update contact settings
-      description: Updates global contact settings on the server.
+      description: Updates global contact settings on the server. Only the properties provided are updated.
 
       parameters:
         - name: settingscontactBody
@@ -320,7 +320,7 @@ paths:
       tags:
         - "Settings"
       summary: Update workspace-specific settings
-      description: Updates workspace-specific settings on the server.
+      description: Updates workspace-specific settings on the server. Only the properties provided are updated; the nested contact is merged with the existing values.
 
       parameters:
         - name: settingsBody

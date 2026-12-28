@@ -7,6 +7,7 @@ package org.geoserver.rest;
 import java.lang.reflect.Type;
 import org.geoserver.config.GeoServer;
 import org.geoserver.config.LoggingInfo;
+import org.geoserver.config.util.patch.PatchContext;
 import org.geoserver.ows.util.OwsUtils;
 import org.geoserver.rest.util.MediaTypeExtensions;
 import org.geoserver.rest.wrapper.RestWrapper;
@@ -49,7 +50,7 @@ public class LoggingController extends AbstractGeoServerController {
         LoggingInfo original = geoServer.getLogging();
         // Log location can only be set via GEOSERVER_LOG_LOCATION property (GeoServer 3.0+).
         // The location field is not on the LoggingInfo interface, so OwsUtils.copy won't touch it.
-        OwsUtils.copy(loggingInfo, original, LoggingInfo.class);
+        OwsUtils.copy(loggingInfo, original, LoggingInfo.class, PatchContext.getMergePolicy());
         geoServer.save(original);
     }
 

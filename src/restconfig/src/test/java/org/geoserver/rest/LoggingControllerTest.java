@@ -120,4 +120,16 @@ public class LoggingControllerTest extends CatalogRESTTestSupport {
         assertXpathEvaluatesTo("DEFAULT_LOGGING.xml", "/logging/level", dom);
         assertXpathEvaluatesTo("false", "/logging/stdOutLogging", dom);
     }
+
+    @Test
+    public void testPutLoggingPartialKeepsStdOutLogging() throws Exception {
+        String inputJson = "{'logging':{'level':'DEFAULT_LOGGING.xml'}}";
+        MockHttpServletResponse response =
+                putAsServletResponse(RestBaseController.ROOT_PATH + "/logging", inputJson, "text/json");
+        assertEquals(200, response.getStatus());
+
+        LoggingInfo logging = getGeoServer().getLogging();
+        assertEquals("DEFAULT_LOGGING.xml", logging.getLevel());
+        assertTrue(logging.isStdOutLogging());
+    }
 }

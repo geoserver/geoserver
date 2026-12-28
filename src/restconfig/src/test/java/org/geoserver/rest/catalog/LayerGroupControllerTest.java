@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import org.geoserver.catalog.AttributionInfo;
 import org.geoserver.catalog.Catalog;
 import org.geoserver.catalog.CatalogIntegrationTest;
 import org.geoserver.catalog.FeatureTypeInfo;
@@ -694,6 +695,29 @@ public class LayerGroupControllerTest extends CatalogRESTTestSupport {
         assertTrue(lg.isQueryDisabled());
         lg.setQueryDisabled(isQueryDisabled);
         catalog.save(lg);
+    }
+
+    @Test
+    public void testPutPartialAttribution() throws Exception {
+        LayerGroupInfo lg = catalog.getLayerGroupByName("sfLayerGroup");
+        AttributionInfo attribution = catalog.getFactory().createAttribution();
+        attribution.setTitle("title");
+        attribution.setHref("http://example.com");
+        attribution.setLogoWidth(10);
+        attribution.setLogoHeight(20);
+        lg.setAttribution(attribution);
+        catalog.save(lg);
+
+        String xml = "<layerGroup><attribution><title>new title</title></attribution></layerGroup>";
+        MockHttpServletResponse response =
+                putAsServletResponse(RestBaseController.ROOT_PATH + "/layergroups/sfLayerGroup", xml, "text/xml");
+        assertEquals(200, response.getStatus());
+
+        attribution = catalog.getLayerGroupByName("sfLayerGroup").getAttribution();
+        assertEquals("new title", attribution.getTitle());
+        assertEquals("http://example.com", attribution.getHref());
+        assertEquals(10, attribution.getLogoWidth());
+        assertEquals(20, attribution.getLogoHeight());
     }
 
     @Test

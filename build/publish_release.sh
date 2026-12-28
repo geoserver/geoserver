@@ -38,6 +38,24 @@ function print_manual_upload_instructions() {
   echo "When SourceForge refuses ssh connections, use the upload page of the project files instead."
 }
 
+# pom_property <commit> <property>
+# prints the value of <property> in the src/pom.xml of <commit>
+function pom_property() {
+  git show $1:src/pom.xml | grep -m1 "<$2>" | sed "s/ *<$2>\(.*\)<\/$2>.*/\1/"
+}
+
+# advance_dependency <gt|gwc> <released version>
+# moves GeoTools or GeoWebCache to the SNAPSHOT after the version used by the release. The target
+# is computed from the release, not from the branch: a branch already moved ahead stays as it is.
+# A release made against a SNAPSHOT or a revision leaves the version unchanged.
+function advance_dependency() {
+  local dependency=$1
+  local released=$2
+  if [[ "$released" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+    build/version.sh $dependency `get_next_version $released`
+  fi
+}
+
 function usage() {
   echo "$0 [options] <tag> <branch> <user> <email>"
   echo
@@ -168,6 +186,8 @@ if [ "$major_version" -ge 3 ]; then
     new_ver=`get_next_version $tag`
     echo "updating version numbers from $old_ver to $new_ver-SNAPSHOT"
     update_snapshot_version $new_ver
+    advance_dependency gt `pom_property $tag gt.version`
+    advance_dependency gwc `pom_property $tag gwc.version`
     git commit -am "Advance $branch to $new_ver-SNAPSHOT"
   fi
   git push origin $branch

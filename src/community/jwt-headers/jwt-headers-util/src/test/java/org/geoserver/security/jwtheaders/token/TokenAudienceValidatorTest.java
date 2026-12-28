@@ -5,6 +5,14 @@
 
 package org.geoserver.security.jwtheaders.token;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.JWSObject;
+import com.nimbusds.jose.Payload;
+import java.util.Map;
 import org.geoserver.security.jwtheaders.JwtConfiguration;
 import org.geoserver.security.jwtheaders.username.JwtHeaderUserNameExtractorTest;
 import org.junit.Test;
@@ -51,5 +59,23 @@ public class TokenAudienceValidatorTest {
 
         String token = JwtHeaderUserNameExtractorTest.accessToken;
         validator.validate(token);
+    }
+
+    /**
+     * An audience that looks like a list serialized as a string is a single value, unlike the roles: it must not match
+     */
+    @Test
+    public void test_bracketed_string_not_split() {
+        JwtConfiguration config = new JwtConfiguration();
+
+        config.setValidateTokenAudience(true);
+        config.setValidateTokenAudienceClaimName("aud");
+        config.setValidateTokenAudienceClaimValue("live-key2");
+
+        JWSObject token = new JWSObject(
+                new JWSHeader(JWSAlgorithm.HS256), new Payload(Map.<String, Object>of("aud", "[live-key2, other]")));
+
+        Exception e = assertThrows(Exception.class, () -> new TokenAudienceValidator(config).validate(token));
+        assertEquals("token audience didn't match", e.getMessage());
     }
 }

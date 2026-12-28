@@ -8,6 +8,7 @@ package org.geoserver.security.jwtheaders.roles;
 import com.nimbusds.jose.JWSObject;
 import java.text.ParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -56,14 +57,14 @@ public class JwtHeadersRolesExtractor {
             }
             Map<String, Object> claims = jwsObject.getPayload().toJSONObject();
             List<String> roleNames =
-                    asStringList(JwtHeaderUserNameExtractor.getClaim(claims, jwtHeadersConfig.getRolesJsonPath()));
+                    toRoleNames(JwtHeaderUserNameExtractor.getClaim(claims, jwtHeadersConfig.getRolesJsonPath()));
             List<String> roles = this.roleConverter.convert(roleNames);
             return roles;
         }
 
         // Simple JSON (extract by path)
         if (jwtHeadersConfig.getJwtHeaderRoleSource().equals(JwtConfiguration.JWTHeaderRoleSource.JSON.toString())) {
-            List<String> roleNames = asStringList(
+            List<String> roleNames = toRoleNames(
                     JwtHeaderUserNameExtractor.extractFromJSON(headerValue, jwtHeadersConfig.getRolesJsonPath()));
             List<String> roles = this.roleConverter.convert(roleNames);
             return roles;
@@ -82,8 +83,29 @@ public class JwtHeadersRolesExtractor {
     public List<String> getRolesFromClaims(Map<String, Object> claims) {
         String rolesPath = jwtHeadersConfig.getRolesJsonPath();
         if (claims == null || rolesPath == null || rolesPath.isBlank()) return new ArrayList<>();
-        List<String> roleNames = asStringList(JwtHeaderUserNameExtractor.getClaim(claims, rolesPath));
+        List<String> roleNames = toRoleNames(JwtHeaderUserNameExtractor.getClaim(claims, rolesPath));
         return this.roleConverter.convert(roleNames);
+    }
+
+    /**
+     * Converts a roles claim to a list of role names. Also handles a list serialized as a string, e.g. "[groupA,
+     * groupB]", as sent by AWS Cognito, whose custom attributes can only be strings. This is kept out of
+     * {@link #asStringList(Object)}, which is also used to validate the token audience.
+     *
+     * @param claim json string or json list-of-string
+     * @return role names, null if the claim is neither a string nor a list
+     */
+    private static List<String> toRoleNames(Object claim) {
+        if (claim instanceof String string) {
+            String s = string.trim();
+            if (s.startsWith("[") && s.endsWith("]")) {
+                return Arrays.stream(s.substring(1, s.length() - 1).split(","))
+                        .map(String::trim)
+                        .filter(x -> !x.isEmpty())
+                        .collect(Collectors.toList());
+            }
+        }
+        return asStringList(claim);
     }
 
     /**

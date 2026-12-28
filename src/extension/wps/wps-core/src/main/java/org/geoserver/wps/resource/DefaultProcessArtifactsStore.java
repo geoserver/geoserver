@@ -4,6 +4,7 @@
  */
 package org.geoserver.wps.resource;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +25,11 @@ public class DefaultProcessArtifactsStore implements ProcessArtifactsStore {
 
     public void setResourceStore(ResourceStore store) {
         this.store = store;
+    }
+
+    /** Returns the directory that holds the artifacts of all executions */
+    public File getRootDirectory() {
+        return store.get(Paths.BASE).dir();
     }
 
     @Override

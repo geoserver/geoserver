@@ -288,14 +288,15 @@
       <constructor-arg index="0" ref="wpsResourceManager" />
       <constructor-arg index="1" ref="processStatusTracker" />
     </bean>
-  
+
     <!-- Definition of how often the scheduled task runs -->
     <bean id="wpsStorageCleanerTask"
       class="org.springframework.scheduling.concurrent.ScheduledExecutorTask">
-      <!-- wait 10 seconds before starting repeated execution -->
-      <property name="delay" value="10000" />
-      <!-- run every 60 seconds -->
-      <property name="period" value="60000" />
+      <property name="timeUnit" value="SECONDS" />
+      <!-- wait 10 seconds before starting repeated execution, unless the system property sets another delay -->
+      <property name="delay" value="#{T(Integer).getInteger('org.geoserver.wps.storageCleanerDelay', 10)}" />
+      <!-- run every 60 seconds, unless the system property sets another period -->
+      <property name="period" value="#{T(Integer).getInteger('org.geoserver.wps.storageCleanerPeriod', 60)}" />
       <property name="runnable" ref="wpsStorageCleaner" />
     </bean>
   

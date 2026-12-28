@@ -12,6 +12,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.concurrent.TimeUnit;
 import org.apache.commons.io.FileUtils;
 import org.geoserver.platform.GeoServerResourceLoader;
 import org.geoserver.platform.resource.FileSystemResourceStore;
@@ -25,6 +26,7 @@ import org.geotools.feature.NameImpl;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.scheduling.concurrent.ScheduledExecutorTask;
 
 public class WPSResourceManagerTest extends WPSTestSupport {
 
@@ -165,5 +167,14 @@ public class WPSResourceManagerTest extends WPSTestSupport {
     private void checkOutputFileException(String path, String file, Class<? extends Exception> clazz, String message) {
         Exception exception = assertThrows(clazz, () -> this.resourceMgr.getExternalOutputFile(path, file));
         assertEquals(message, exception.getMessage());
+    }
+
+    /** Without the system properties the storage cleaner starts after 10 seconds and runs every 60 */
+    @Test
+    public void testDefaultCleanerTiming() {
+        ScheduledExecutorTask task = applicationContext.getBean("wpsStorageCleanerTask", ScheduledExecutorTask.class);
+        assertEquals(TimeUnit.SECONDS, task.getTimeUnit());
+        assertEquals(10, task.getDelay());
+        assertEquals(60, task.getPeriod());
     }
 }

@@ -20,14 +20,31 @@
                   <input class="w-md" id="perReqFeatureLimit" wicket:id="perReqFeatureLimit" type="text"/>
                 </div>
               </div>
-              <div class="gs-form-group">
-                <label for="maxDecimals">
-                  <wicket:message key="maxDecimals">Maximum number of decimals</wicket:message>
-                </label>
-                <div wicket:id="maxDecimalsBorder">
-                  <input class="w-md" id="maxDecimals" wicket:id="maxDecimals" type="text"/>
+              <fieldset>
+                <legend>
+                  <span><wicket:message key="numDecimals">Number of decimals</wicket:message></span>
+                </legend>
+                <div>
+                  <p class="gs-form-help"><wicket:message key="numDecimalsHelp">Provide the number of digits after the decimal point when rounding for text formats.</wicket:message></p>
+                  <div class="gs-form-group">
+                    <label for="maxDecimals">
+                      <wicket:message key="maxDecimals">Default</wicket:message>
+                    </label>
+                    <div wicket:id="maxDecimalsBorder">
+                      <input class="w-md" id="maxDecimals" wicket:id="maxDecimals" type="text"/>
+                    </div>
+                  </div>
+                  <div class="gs-form-group">
+                    <label for="numDecimalsOverride">
+                      <wicket:message key="numDecimalsOverride">Override</wicket:message>
+                    </label>
+                    <div class="gs-form-group-content">
+                      <textarea id="numDecimalsOverride" rows="6" wicket:id="numDecimalsOverride"></textarea>
+                      <span class="gs-form-help"><wicket:message key="numDecimalsOverrideHelp">Override by CRS code or unit of measure.</wicket:message></span>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              </fieldset>
               <div class="gs-form choiceList">
                 <div wicket:id="padWithZerosBorder">
                   <input id="padWithZeros" wicket:id="padWithZeros" type="checkbox"/>

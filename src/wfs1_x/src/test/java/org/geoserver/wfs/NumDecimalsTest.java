@@ -10,6 +10,7 @@ import static org.junit.Assert.assertEquals;
 import org.geoserver.catalog.Catalog;
 import org.geoserver.catalog.FeatureTypeInfo;
 import org.geoserver.config.GeoServerInfo;
+import org.geoserver.config.NumberOfDecimals;
 import org.junit.Before;
 import org.junit.Test;
 import org.w3c.dom.Document;
@@ -25,8 +26,14 @@ public class NumDecimalsTest extends WFSTestSupport {
         FeatureTypeInfo ft2 = cat.getFeatureTypeByName("sf", "AggregateGeoFeature");
         ft1.setNumDecimals(0);
         ft2.setNumDecimals(0);
+        ft1.setPadWithZeros(false);
+        ft1.getMetadata().remove(NumberOfDecimals.OVERRIDE);
         cat.save(ft1);
         cat.save(ft2);
+
+        GeoServerInfo global = getGeoServer().getGlobal();
+        global.getSettings().getMetadata().remove(NumberOfDecimals.OVERRIDE);
+        getGeoServer().save(global);
     }
 
     @Test
@@ -75,6 +82,41 @@ public class NumDecimalsTest extends WFSTestSupport {
         Document dom = getAsDOM(
                 "wfs?request=getfeature&featureid=PrimitiveGeoFeature.f008,AggregateGeoFeature.f009&version=1.0.0");
         runAssertions(dom, 3);
+    }
+
+    @Test
+    public void testGlobalOverride() throws Exception {
+        GeoServerInfo global = getGeoServer().getGlobal();
+        global.getSettings().getMetadata().put(NumberOfDecimals.OVERRIDE, "degree=2\nm=1");
+        getGeoServer().save(global);
+
+        Catalog cat = getCatalog();
+        FeatureTypeInfo ft = cat.getFeatureTypeByName("sf", "PrimitiveGeoFeature");
+        ft.setPadWithZeros(true);
+        cat.save(ft);
+
+        Document dom = getAsDOM("wfs?request=getfeature&featureid=PrimitiveGeoFeature.f008&version=1.0.0");
+        runAssertions(dom, 2);
+
+        dom = getAsDOM("wfs?request=getfeature&featureid=PrimitiveGeoFeature.f008&version=1.0.0&srsName=EPSG:3857");
+        runAssertions(dom, 1);
+    }
+
+    @Test
+    public void testPerFeatureTypeOverride() throws Exception {
+        GeoServerInfo global = getGeoServer().getGlobal();
+        global.getSettings().getMetadata().put(NumberOfDecimals.OVERRIDE, "degree=2");
+        getGeoServer().save(global);
+
+        Catalog cat = getCatalog();
+        FeatureTypeInfo ft = cat.getFeatureTypeByName("sf", "PrimitiveGeoFeature");
+        ft.setNumDecimals(1);
+        ft.setPadWithZeros(true);
+        ft.getMetadata().put(NumberOfDecimals.OVERRIDE, "4326=4");
+        cat.save(ft);
+
+        Document dom = getAsDOM("wfs?request=getfeature&featureid=PrimitiveGeoFeature.f008&version=1.0.0");
+        runAssertions(dom, 4);
     }
 
     void runAssertions(Document dom, int numdecimals) throws Exception {

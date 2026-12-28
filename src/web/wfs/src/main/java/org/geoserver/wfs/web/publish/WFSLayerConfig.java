@@ -23,7 +23,9 @@ import org.apache.wicket.model.PropertyModel;
 import org.apache.wicket.model.StringResourceModel;
 import org.apache.wicket.validation.validator.RangeValidator;
 import org.geoserver.catalog.LayerInfo;
+import org.geoserver.config.NumberOfDecimals;
 import org.geoserver.web.publish.PublishedConfigurationPanel;
+import org.geoserver.web.util.MetadataMapModel;
 import org.geoserver.web.wicket.GeoServerDialog;
 import org.geoserver.web.wicket.LiveCollectionModel;
 import org.geoserver.web.wicket.SRSListTextArea;
@@ -59,10 +61,14 @@ public class WFSLayerConfig extends PublishedConfigurationPanel<LayerInfo> {
         add(mfb);
         TextField<Integer> maxDecimals =
                 new TextField<>("maxDecimals", new PropertyModel<>(model, "resource.numDecimals"));
-        maxFeatures.add(RangeValidator.minimum(0));
+        maxDecimals.add(RangeValidator.minimum(0));
         Border mdb = new FormComponentFeedbackBorder("maxDecimalsBorder");
         mdb.add(maxDecimals);
         add(mdb);
+        add(new TextArea<>(
+                "numDecimalsOverride",
+                new MetadataMapModel<>(
+                        new PropertyModel<>(model, "resource.metadata"), NumberOfDecimals.OVERRIDE, String.class)));
         CheckBox padWithZeros = new CheckBox("padWithZeros", new PropertyModel<>(model, "resource.padWithZeros"));
         Border pwzb = new FormComponentFeedbackBorder("padWithZerosBorder");
         pwzb.add(padWithZeros);

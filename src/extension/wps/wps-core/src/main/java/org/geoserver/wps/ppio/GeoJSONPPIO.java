@@ -10,11 +10,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import org.geoserver.config.GeoServer;
+import org.geoserver.config.NumberOfDecimals;
 import org.geoserver.platform.GeoServerExtensions;
+import org.geotools.api.referencing.crs.CoordinateReferenceSystem;
 import org.geotools.data.geojson.GeoJSONReader;
 import org.geotools.data.geojson.GeoJSONWriter;
 import org.geotools.data.simple.SimpleFeatureCollection;
 import org.geotools.feature.FeatureCollection;
+import org.geotools.geometry.jts.JTS;
 import org.locationtech.jts.geom.Geometry;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -69,10 +72,12 @@ public abstract class GeoJSONPPIO extends CDataPPIO {
 
         @Override
         public void encode(Object value, OutputStream os) throws IOException {
-            int decimals = gs.getSettings().getNumDecimals();
+            SimpleFeatureCollection features = (SimpleFeatureCollection) value;
+            CoordinateReferenceSystem crs = features.getSchema().getCoordinateReferenceSystem();
+            int decimals = NumberOfDecimals.getNumDecimals(gs.getSettings(), crs);
             try (GeoJSONWriter writer = new GeoJSONWriter(os)) {
                 writer.setMaxDecimals(decimals);
-                writer.writeFeatureCollection((SimpleFeatureCollection) value);
+                writer.writeFeatureCollection(features);
             }
         }
 
@@ -102,7 +107,7 @@ public abstract class GeoJSONPPIO extends CDataPPIO {
 
         @Override
         public void encode(Object value, OutputStream os) throws IOException {
-            int decimals = gs.getSettings().getNumDecimals();
+            int decimals = NumberOfDecimals.getNumDecimals(gs.getSettings(), JTS.getCRS((Geometry) value));
             ObjectMapper mapper = getMapper(decimals);
             mapper.writeValue(os, value);
         }

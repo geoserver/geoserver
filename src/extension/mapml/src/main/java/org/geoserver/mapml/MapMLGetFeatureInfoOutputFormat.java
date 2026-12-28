@@ -20,6 +20,7 @@ import org.geoserver.catalog.Catalog;
 import org.geoserver.catalog.FeatureTypeInfo;
 import org.geoserver.catalog.ResourceInfo;
 import org.geoserver.config.GeoServer;
+import org.geoserver.config.NumberOfDecimals;
 import org.geoserver.config.SettingsInfo;
 import org.geoserver.data.TypeInfoCollectionWrapper;
 import org.geoserver.mapml.tcrs.TiledCRSConstants;
@@ -40,6 +41,7 @@ import org.geoserver.wms.featureinfo.GetFeatureInfoOutputFormat;
 import org.geotools.api.feature.simple.SimpleFeature;
 import org.geotools.api.feature.type.FeatureType;
 import org.geotools.api.feature.type.Name;
+import org.geotools.api.referencing.crs.CoordinateReferenceSystem;
 import org.geotools.data.simple.SimpleFeatureCollection;
 import org.geotools.data.simple.SimpleFeatureIterator;
 import org.geotools.feature.FeatureCollection;
@@ -192,20 +194,24 @@ public class MapMLGetFeatureInfoOutputFormat extends GetFeatureInfoOutputFormat 
      * @return
      */
     protected int getNumDecimals(List featureCollections, GeoServer geoServer, Catalog catalog) {
+        SettingsInfo settings = geoServer.getSettings();
         int numDecimals = -1;
         for (Object featureCollection : featureCollections) {
+            FeatureCollection features = (FeatureCollection) featureCollection;
+            CoordinateReferenceSystem crs = features.getSchema().getCoordinateReferenceSystem();
             Integer ftiDecimals = getFeatureTypeInfoProperty(
-                    catalog, (FeatureCollection) featureCollection, fti -> fti.getNumDecimals());
+                    catalog, features, fti -> NumberOfDecimals.getNumDecimals(fti, settings, crs));
+            if (ftiDecimals == null) {
+                ftiDecimals = NumberOfDecimals.getNumDecimals(null, settings, crs);
+            }
 
             // track num decimals, in cases where the query has multiple types we choose the max
             // of all the values (same deal as above, might not be a vector due to GetFeatureInfo
             // reusing this)
-            if (ftiDecimals != null && ftiDecimals > 0) {
-                numDecimals = numDecimals == -1 ? ftiDecimals : Math.max(numDecimals, ftiDecimals);
+            if (ftiDecimals >= 0) {
+                numDecimals = Math.max(numDecimals, ftiDecimals);
             }
         }
-
-        SettingsInfo settings = geoServer.getSettings();
 
         if (numDecimals == -1) {
             numDecimals = settings.getNumDecimals();

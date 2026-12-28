@@ -18,6 +18,7 @@ import org.geoserver.catalog.LayerInfo;
 import org.geoserver.catalog.ResourceInfo;
 import org.geoserver.catalog.StyleInfo;
 import org.geoserver.config.GeoServer;
+import org.geoserver.config.NumberOfDecimals;
 import org.geoserver.config.SettingsInfo;
 import org.geoserver.feature.ReprojectingFeatureCollection;
 import org.geoserver.mapml.xml.Mapml;
@@ -187,7 +188,7 @@ public class MapMLFeaturesBuilder {
                     reprojectedFeatureCollection,
                     resourceInfo,
                     simplifier,
-                    getNumberOfDecimals(meta),
+                    getNumberOfDecimals(meta, crs),
                     getForcedDecimal(meta),
                     getPadWithZeros(meta),
                     styles);
@@ -223,16 +224,16 @@ public class MapMLFeaturesBuilder {
      * Get the number of decimals for coordinates
      *
      * @param meta the ResourceInfo metadata for the feature type
+     * @param crs the output coordinate reference system
      * @return the number of decimals
      */
-    private int getNumberOfDecimals(ResourceInfo meta) {
+    private int getNumberOfDecimals(ResourceInfo meta, CoordinateReferenceSystem crs) {
         SettingsInfo settings = geoServer.getSettings();
-        if (meta instanceof FeatureTypeInfo featureTypeInfo) {
-            if (featureTypeInfo.getNumDecimals() > 0) {
-                return featureTypeInfo.getNumDecimals();
-            }
+        FeatureTypeInfo featureTypeInfo = meta instanceof FeatureTypeInfo info ? info : null;
+        int numDecimals = NumberOfDecimals.getNumDecimals(featureTypeInfo, settings, crs);
+        if (numDecimals >= 0) {
+            return numDecimals;
         }
-
         return settings.getNumDecimals();
     }
 

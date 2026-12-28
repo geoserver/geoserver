@@ -274,7 +274,7 @@ public class DefaultResourceAccessManager implements ResourceAccessManager {
     private boolean allowsAccessViaNonOpaqueGroup(LayerGroupInfo gi, ResourceInfo resource) {
         for (PublishedInfo pi : gi.getLayers()) {
             if (pi instanceof LayerInfo info) {
-                if (resource.equals(info.getResource())) {
+                if (isSameResource(resource, info.getResource())) {
                     return true;
                 }
             } else {
@@ -287,6 +287,19 @@ public class DefaultResourceAccessManager implements ResourceAccessManager {
         }
 
         return false;
+    }
+
+    /**
+     * Whether both objects stand for the same resource of the catalog. The ids are compared because {@code equals()}
+     * compares the properties one by one, and a catalog proxy copies its collection properties before returning them.
+     * Two copies of a resource also match this way.
+     */
+    private boolean isSameResource(ResourceInfo resource, ResourceInfo groupMember) {
+        String id = resource.getId();
+        if (id == null) {
+            return resource.equals(groupMember);
+        }
+        return groupMember != null && id.equals(groupMember.getId());
     }
 
     private SecureTreeNode getNodeForGroup(LayerGroupInfo lg) {

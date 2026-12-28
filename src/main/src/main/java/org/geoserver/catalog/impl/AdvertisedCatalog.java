@@ -180,16 +180,23 @@ public class AdvertisedCatalog extends AbstractFilteredCatalog {
         if (!group.isAdvertised()) {
             return null; // new AdvertisedLayerGroup(group, filteredLayers, filteredStyles);
         }
+        // checkAccess returns the very same object when nothing is hidden, so identity tells whether a layer changed.
+        // equals() would compare each layer in depth, and catalog proxies copy collections to do so.
+        boolean layersChanged = false;
         for (int i = 0; i < layers.size(); i++) {
-            PublishedInfo p = layers.get(i);
+            PublishedInfo original = layers.get(i);
             StyleInfo style = (styles != null && styles.size() > i) ? styles.get(i) : null;
 
-            if (p instanceof LayerInfo info) {
+            PublishedInfo p;
+            if (original instanceof LayerInfo info) {
                 p = checkAccess(info);
             } else {
-                p = checkAccess((LayerGroupInfo) p);
+                p = checkAccess((LayerGroupInfo) original);
             }
 
+            if (p != original) {
+                layersChanged = true;
+            }
             if (p != null) {
                 filteredLayers.add(p);
                 filteredStyles.add(style);
@@ -198,12 +205,10 @@ public class AdvertisedCatalog extends AbstractFilteredCatalog {
 
         if (layerGroupPolicy.hideLayerGroup(group, filteredLayers)) {
             return null;
+        } else if (layersChanged) {
+            return new AdvertisedLayerGroup(group, filteredLayers, filteredStyles);
         } else {
-            if (!group.getLayers().equals(filteredLayers)) {
-                return new AdvertisedLayerGroup(group, filteredLayers, filteredStyles);
-            } else {
-                return group;
-            }
+            return group;
         }
     }
 

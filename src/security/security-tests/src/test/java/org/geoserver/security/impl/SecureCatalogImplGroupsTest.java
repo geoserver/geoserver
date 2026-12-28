@@ -15,8 +15,10 @@ import java.util.Arrays;
 import java.util.Properties;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.geoserver.catalog.FeatureTypeInfo;
 import org.geoserver.catalog.LayerGroupInfo;
 import org.geoserver.catalog.LayerGroupInfo.Mode;
+import org.geoserver.catalog.LayerInfo;
 import org.geoserver.ows.Dispatcher;
 import org.geoserver.platform.GeoServerExtensionsHelper;
 import org.geoserver.security.ResourceAccessManager;
@@ -141,6 +143,23 @@ public class SecureCatalogImplGroupsTest extends AbstractAuthorizationTest {
         LayerGroupInfo securedGroup = sc.getLayerGroupByName(opaque.prefixedName());
         assertNotNull(securedGroup);
         assertEquals(2, securedGroup.getLayers().size());
+    }
+
+    // The named group holds another copy of the layer, as returned by a catalog stored in a database
+    @Test
+    public void testWmsNamedGroupLayerCopy() throws Exception {
+        setupRequestThreadLocal("WMS");
+        LayerInfo statesCopy = buildLayer("states", toppWs, FeatureTypeInfo.class);
+        LayerGroupInfo opaque = buildLayerGroup(OPAQUE_GROUP_NAME, Mode.OPAQUE_CONTAINER, null, statesLayer);
+        LayerGroupInfo named = buildLayerGroup(NAMED_GROUP_NAME, Mode.NAMED, null, statesCopy);
+        layerGroups = Arrays.asList(named, opaque);
+        populateCatalog();
+
+        buildManager(DEFAULT_RULES);
+        SecurityContextHolder.getContext().setAuthentication(roUser);
+
+        // direct access to the layer allowed because of the named group
+        assertNotNull(sc.getLayerByName(statesLayer.prefixedName()));
     }
 
     @Test

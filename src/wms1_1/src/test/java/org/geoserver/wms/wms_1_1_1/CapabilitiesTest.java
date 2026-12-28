@@ -42,6 +42,8 @@ import org.geoserver.catalog.PublishedInfo;
 import org.geoserver.catalog.ResourceInfo;
 import org.geoserver.catalog.StyleInfo;
 import org.geoserver.catalog.WorkspaceInfo;
+import org.geoserver.catalog.impl.LayerInfoImpl;
+import org.geoserver.catalog.impl.ModificationProxy;
 import org.geoserver.config.ContactInfo;
 import org.geoserver.config.GeoServerInfo;
 import org.geoserver.data.test.MockData;
@@ -365,6 +367,39 @@ public class CapabilitiesTest extends WMSTestSupport {
             // clean up
             getCatalog().remove(lg);
         }
+    }
+
+    // The group holds an older copy of the layer, as may be returned by a catalog stored in a database
+    @Test
+    public void testGroupLayerCopyListedOnce() throws Exception {
+        Catalog catalog = getCatalog();
+        LayerInfo points = ModificationProxy.unwrap(catalog.getLayerByName(getLayerId(MockData.POINTS)));
+        LayerGroupInfo group = catalog.getFactory().createLayerGroup();
+        group.setName("copyGroup");
+        group.setMode(LayerGroupInfo.Mode.NAMED);
+        group.getLayers().add(olderCopy(points));
+        group.getStyles().add(null);
+        new CatalogBuilder(catalog).calculateLayerGroupBounds(group, CRS.decode("EPSG:4326"));
+        catalog.add(group);
+        try {
+            Document dom = getAsDOM("wms?service=WMS&request=getCapabilities&version=1.1.1", true);
+            assertXpathEvaluatesTo("1", "count(//Layer[Name='" + points.prefixedName() + "'])", dom);
+        } finally {
+            catalog.remove(group);
+        }
+    }
+
+    private LayerInfo olderCopy(LayerInfo layer) {
+        LayerInfoImpl copy = new LayerInfoImpl();
+        copy.setId(layer.getId());
+        copy.setResource(layer.getResource());
+        copy.setType(layer.getType());
+        copy.setEnabled(true);
+        copy.setDefaultStyle(layer.getDefaultStyle());
+        AttributionInfo attribution = getCatalog().getFactory().createAttribution();
+        attribution.setTitle("Older attribution");
+        copy.setAttribution(attribution);
+        return copy;
     }
 
     @Test

@@ -32,6 +32,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -43,6 +44,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.awt.Dimension;
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBuffer;
+import java.awt.image.Raster;
+import java.awt.image.RenderedImage;
 import java.awt.image.renderable.ParameterBlock;
 import java.io.IOException;
 import java.io.Serializable;
@@ -58,6 +62,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -100,6 +105,7 @@ import org.geoserver.gwc.GWCSynchEnv;
 import org.geoserver.gwc.config.GWCConfig;
 import org.geoserver.gwc.dispatch.GwcServiceDispatcherCallback;
 import org.geoserver.gwc.security.AccessLimitsKeyBuilder;
+import org.geoserver.jai.GeoServerTileCache;
 import org.geoserver.ows.Dispatcher;
 import org.geoserver.ows.LocalWorkspace;
 import org.geoserver.ows.Request;
@@ -1172,6 +1178,68 @@ public class GeoServerTileLayerTest {
         // 16 tiles to put in storage
         verify(result.getStorageBroker(), times(16)).put(Mockito.any());
         executorServiceSpy.shutdown();
+    }
+
+    /**
+     * The executor threads inherit the request that was running when they were created. The images they encode for
+     * later requests have to be released too.
+     */
+    @Test
+    public void testMetaTilingExecutorReleasesTileCacheImages() throws Exception {
+        GeoServerTileCache tileCache = new GeoServerTileCache();
+        GeoServerExtensionsHelper.singleton("geoserverTileCache", tileCache, GeoServerTileCache.class);
+        GetTileMockTester tester = new GetTileMockTester();
+        GeoServerTileLayer tileLayer = tester.prepareTileLayer();
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        when(mockGWC.getMetaTilingExecutor()).thenReturn(executor);
+
+        // Ensure enough valid coverage to support metatiling
+        resource.setLatLonBoundingBox(new ReferencedEnvelope(-180, 180, -90, 90, WGS84));
+        resource.setNativeBoundingBox(new ReferencedEnvelope(-180, 180, -90, 90, WGS84));
+
+        int zoomLevel = 4;
+        long[] coverage = tileLayer.getGridSubset("EPSG:4326").getCoverage(zoomLevel);
+        ConcurrentLinkedQueue<RenderedImage> encoded = new ConcurrentLinkedQueue<>();
+        Raster tile = Raster.createInterleavedRaster(DataBuffer.TYPE_BYTE, 16, 16, 1, null);
+        try {
+            // the first request creates the threads, the second one finds them with the first request on them
+            for (int i = 0; i < 2; i++) {
+                long[] tileIndex = {coverage[0] + 4 * i, coverage[1], zoomLevel};
+                ConveyorTile conveyorTile = tester.prepareConveyorTile(tileLayer, tileIndex);
+                RenderedImageMapResponse encoder = mock(RenderedImageMapResponse.class);
+                when(mockGWC.getResponseEncoder(any(), any())).thenReturn(encoder);
+                // encoding adds the tiles of the image to the cache, as the ImageN operations of a PNG8 encoder do
+                doAnswer(invocation -> {
+                            RenderedImage image = invocation.getArgument(0);
+                            tileCache.add(image, 0, 0, tile);
+                            assertNotNull(tileCache.getTile(image, 0, 0));
+                            encoded.add(image);
+                            return null;
+                        })
+                        .when(encoder)
+                        .formatImageOutputStream(any(), any(), any());
+
+                Request request = new Request();
+                Dispatcher.REQUEST.set(request);
+                GeoServerTileLayer.WEB_MAP.set(tester.prepareFakeMap(1024, 1024));
+                assertEquals(200, tileLayer.getTile(conveyorTile).getStatus());
+                await().atMost(5, TimeUnit.SECONDS)
+                        .untilAsserted(() -> verify(conveyorTile.getStorageBroker(), times(16))
+                                .put(any()));
+                // what the dispatcher does at the end of a request
+                Dispatcher.REQUEST.remove();
+                tileCache.finished(request);
+            }
+        } finally {
+            executor.shutdown();
+        }
+        assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
+
+        assertEquals(32, encoded.size());
+        long held = encoded.stream()
+                .filter(image -> tileCache.getTile(image, 0, 0) != null)
+                .count();
+        assertEquals("Images still in the tile cache", 0, held);
     }
 
     /** A configuration save shuts the executor down while a request renders: its tiles are saved on its own thread. */

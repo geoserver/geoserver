@@ -64,6 +64,7 @@ import org.geoserver.gwc.config.GWCConfig;
 import org.geoserver.gwc.dispatch.GwcServiceDispatcherCallback;
 import org.geoserver.gwc.security.AccessLimitsKeyBuilder;
 import org.geoserver.gwc.security.SecurityParameterFilter;
+import org.geoserver.jai.GeoServerTileCache;
 import org.geoserver.ows.Dispatcher;
 import org.geoserver.ows.LocalWorkspace;
 import org.geoserver.ows.Request;
@@ -920,11 +921,30 @@ public class GeoServerTileLayer extends TileLayer implements ProxyLayer, TileJSO
     /** Runs {@code task} on {@code executor}, or on this thread if a configuration save shut the executor down. */
     private static CompletableFuture<Void> runAsyncOrInline(Runnable task, Executor executor) {
         try {
-            return CompletableFuture.runAsync(task, executor);
+            return CompletableFuture.runAsync(withOwnRequest(task), executor);
         } catch (RejectedExecutionException e) {
             task.run();
             return CompletableFuture.completedFuture(null);
         }
+    }
+
+    /**
+     * Runs the task with a request of its own. The threads of the executor inherit the request that was running when
+     * they were created, and keep it. That request has finished already, so the images {@link GeoServerTileCache}
+     * records for it would never be released.
+     */
+    private static Runnable withOwnRequest(Runnable task) {
+        return () -> {
+            Request request = new Request();
+            Dispatcher.REQUEST.set(request);
+            try {
+                task.run();
+            } finally {
+                Dispatcher.REQUEST.remove();
+                GeoServerTileCache tileCache = GeoServerExtensions.bean(GeoServerTileCache.class);
+                if (tileCache != null) tileCache.finished(request);
+            }
+        };
     }
 
     private void runAsyncAfterAllFuturesComplete(List<CompletableFuture<?>> futures, Runnable runnable) {

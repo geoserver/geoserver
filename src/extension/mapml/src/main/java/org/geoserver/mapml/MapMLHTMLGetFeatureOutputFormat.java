@@ -22,14 +22,17 @@ import org.geoserver.catalog.LayerInfo;
 import org.geoserver.config.GeoServer;
 import org.geoserver.data.TypeInfoCollectionWrapper;
 import org.geoserver.mapml.tcrs.MapMLProjection;
+import org.geoserver.mapml.xml.Mapml;
 import org.geoserver.ows.Dispatcher;
 import org.geoserver.ows.Request;
 import org.geoserver.ows.URLMangler;
+import org.geoserver.ows.util.KvpMap;
 import org.geoserver.ows.util.ResponseUtils;
 import org.geoserver.platform.Operation;
 import org.geoserver.platform.ServiceException;
 import org.geoserver.wfs.WFSGetFeatureOutputFormat;
 import org.geoserver.wfs.request.FeatureCollectionResponse;
+import org.geoserver.wfs.request.GetFeatureRequest;
 import org.geotools.api.referencing.FactoryException;
 import org.geotools.api.referencing.crs.CoordinateReferenceSystem;
 import org.geotools.api.referencing.operation.TransformException;
@@ -39,10 +42,17 @@ import org.geotools.geometry.jts.ReferencedEnvelope;
 import org.geotools.referencing.CRS;
 import org.geotools.referencing.crs.DefaultGeographicCRS;
 import org.geotools.util.logging.Logging;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /** Handles a GetFeature request that produces output in MapML HTML format. */
 public class MapMLHTMLGetFeatureOutputFormat extends WFSGetFeatureOutputFormat {
     private static final Logger LOGGER = Logging.getLogger(MapMLHTMLGetFeatureOutputFormat.class);
+
+    @Autowired
+    private MapMLEncoder mapMLEncoder;
+
+    @Autowired
+    private MapMLGetFeatureOutputFormat mapMLGetFeatureOutputFormat;
 
     /** @param gs the GeoServer instance */
     public MapMLHTMLGetFeatureOutputFormat(GeoServer gs) {
@@ -93,7 +103,12 @@ public class MapMLHTMLGetFeatureOutputFormat extends WFSGetFeatureOutputFormat {
         double lat = flipCoords ? longitude : latitude;
         double lon = flipCoords ? latitude : longitude;
 
-        MapMLHTMLOutput output = new MapMLHTMLOutput.HTMLOutputBuilder()
+        GetFeatureRequest getFeatureRequest = GetFeatureRequest.adapt(getFeature.getParameters()[0]);
+        MapMLHTMLOptions options = MapMLHTMLOptions.resolve(
+                getFeatureRequest != null ? getFeatureRequest.getFormatOptions() : null,
+                layerInfo.getResource().getMetadata(),
+                MapMLHTMLOptions.getGlobalMetadata(gs));
+        MapMLHTMLOutput.HTMLOutputBuilder output = new MapMLHTMLOutput.HTMLOutputBuilder()
                 .setLongitude(lon)
                 .setLatitude(lat)
                 .setRequest(httpRequest)
@@ -101,11 +116,24 @@ public class MapMLHTMLGetFeatureOutputFormat extends WFSGetFeatureOutputFormat {
                 .setProjType(projType)
                 .setProjectedBbox(projectedBbox)
                 .setSourceUrL(buildGetFeature(request))
-                .build();
+                .setViewer(options.getViewer());
+        if (options.isInline()) {
+            KvpMap<String, Object> query = new KvpMap<>();
+            query.putAll(extractKvp(request.getRawKvp()));
+            Mapml mapml = mapMLGetFeatureOutputFormat.getMapMLDocument(
+                    featureCollectionResponse,
+                    getFeature,
+                    ResponseUtils.baseURL(httpRequest),
+                    request.getPath(),
+                    query);
+            boolean verbose = gs.getGlobal().getSettings().isVerbose();
+            output.setInlineLayer(
+                    mapMLEncoder.encodeAsLayer(mapml, MapMLHTMLOutput.layerAttributes(layerInfo.getTitle()), verbose));
+        }
 
         // write to output
         OutputStreamWriter osw = new OutputStreamWriter(out, gs.getSettings().getCharset());
-        osw.write(output.toHTML());
+        osw.write(output.build().toHTML());
         osw.flush();
     }
 

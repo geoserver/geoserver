@@ -8,6 +8,7 @@ import static org.geoserver.data.test.MockData.BASIC_POLYGONS;
 import static org.geoserver.data.test.MockData.PONDS;
 import static org.geoserver.mapml.MapMLConstants.MAPML_USE_TILES;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -15,12 +16,14 @@ import static org.junit.Assert.fail;
 import java.util.HashMap;
 import java.util.Map;
 import javax.xml.namespace.QName;
+import org.apache.wicket.ajax.form.AjaxFormChoiceComponentUpdatingBehavior;
 import org.apache.wicket.markup.html.form.DropDownChoice;
 import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.markup.html.form.ListMultipleChoice;
 import org.apache.wicket.model.Model;
 import org.apache.wicket.util.tester.FormTester;
 import org.geoserver.catalog.LayerInfo;
+import org.geoserver.config.GeoServerInfo;
 import org.geoserver.data.test.MockData;
 import org.geoserver.data.test.SystemTestData;
 import org.geoserver.gwc.GWC;
@@ -72,9 +75,9 @@ public class MapMLLayerConfigurationPanelTest extends GeoServerWicketTestSupport
         FormTester ft = tester.newFormTester("form");
         tester.assertModelValue("form:panel:licenseTitle", null);
         tester.assertModelValue("form:panel:licenseLink", null);
-        tester.assertModelValue("form:panel:useTiles", null);
-        tester.assertModelValue("form:panel:useFeatures", null);
-        tester.assertModelValue("form:panel:useMultiExtents", null);
+        tester.assertModelValue("form:panel:useTiles", false);
+        tester.assertModelValue("form:panel:useFeatures", false);
+        tester.assertModelValue("form:panel:useMultiExtents", false);
         tester.assertModelValue("form:panel:dimension", null);
         tester.assertModelValue("form:panel:featurecaptionattributes", null);
         tester.assertModelValue("form:panel:featureCaptionTemplate", null);
@@ -105,6 +108,51 @@ public class MapMLLayerConfigurationPanelTest extends GeoServerWicketTestSupport
     }
 
     @Test
+    public void testViewerAndContentStartFromGlobal() {
+        GeoServerInfo global = getGeoServer().getGlobal();
+        global.getSettings().getMetadata().put(MapMLConstants.MAPML_VIEWER, "maplibre");
+        global.getSettings().getMetadata().put(MapMLConstants.MAPML_CONTENT, "inline");
+        getGeoServer().save(global);
+        try {
+            final LayerInfo layer = getCatalog().getLayerByName(MockData.PONDS.getLocalPart());
+            layer.getResource().getMetadata().remove(MapMLConstants.MAPML_VIEWER);
+            layer.getResource().getMetadata().remove(MapMLConstants.MAPML_CONTENT);
+            Model<LayerInfo> model = new Model<>(layer);
+            tester.startPage(new FormTestPage((ComponentBuilder) id -> new MapMLLayerConfigurationPanel(id, model)));
+            tester.assertModelValue("form:panel:viewer", "maplibre");
+            tester.assertModelValue("form:panel:content", "inline");
+            tester.assertLabel("form:panel:viewerOption", "mapmlviewer:maplibre");
+            tester.assertLabel("form:panel:contentOption", "mapmlcontent:inline");
+            tester.assertLabel("form:panel:useMultiExtentsOption", "mapmlusemultiextents:false");
+
+            // the labels follow the controls
+            FormTester ft = tester.newFormTester("form", false);
+            ft.select("panel:viewer", 1);
+            tester.executeBehavior(tester.getComponentFromLastRenderedPage("form:panel:viewer")
+                    .getBehaviors(AjaxFormChoiceComponentUpdatingBehavior.class)
+                    .get(0));
+            tester.assertLabel("form:panel:viewerOption", "mapmlviewer:openlayers");
+            tester.assertComponentOnAjaxResponse("form:panel:viewerOption");
+            ft = tester.newFormTester("form", false);
+            ft.setValue("panel:useMultiExtents", true);
+            tester.executeAjaxEvent("form:panel:useMultiExtents", "change");
+            tester.assertLabel("form:panel:useMultiExtentsOption", "mapmlusemultiextents:true");
+
+            ft = tester.newFormTester("form");
+            ft.select("panel:viewer", 1);
+            ft.select("panel:content", 0);
+            ft.submit();
+            assertEquals("openlayers", layer.getResource().getMetadata().get(MapMLConstants.MAPML_VIEWER));
+            assertEquals("remote", layer.getResource().getMetadata().get(MapMLConstants.MAPML_CONTENT));
+        } finally {
+            global = getGeoServer().getGlobal();
+            global.getSettings().getMetadata().remove(MapMLConstants.MAPML_VIEWER);
+            global.getSettings().getMetadata().remove(MapMLConstants.MAPML_CONTENT);
+            getGeoServer().save(global);
+        }
+    }
+
+    @Test
     public void testMapMLPanelWithRasterData() {
         // get a test layer and instantiate the model
         final LayerInfo layer = getCatalog().getLayerByName(MOSAIC.getLocalPart());
@@ -123,9 +171,9 @@ public class MapMLLayerConfigurationPanelTest extends GeoServerWicketTestSupport
         tester.assertModelValue("form:panel:featurecaptionattributes", null);
         tester.assertModelValue("form:panel:licenseTitle", null);
         tester.assertModelValue("form:panel:licenseLink", null);
-        tester.assertModelValue("form:panel:useTiles", null);
-        tester.assertModelValue("form:panel:useFeatures", null);
-        tester.assertModelValue("form:panel:useMultiExtents", null);
+        tester.assertModelValue("form:panel:useTiles", false);
+        tester.assertModelValue("form:panel:useFeatures", false);
+        tester.assertModelValue("form:panel:useMultiExtents", false);
         tester.assertModelValue("form:panel:dimension", null);
         tester.assertModelValue("form:panel:featurecaptionattributes", null);
         tester.assertModelValue("form:panel:featureCaptionTemplate", null);

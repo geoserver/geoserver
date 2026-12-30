@@ -7,7 +7,11 @@ package org.geoserver.mapml;
 import static org.apache.commons.text.StringEscapeUtils.escapeHtml4;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.geoserver.mapml.tcrs.Bounds;
 import org.geoserver.mapml.tcrs.MapMLProjection;
 import org.geoserver.mapml.tcrs.Point;
@@ -33,6 +37,19 @@ public class MapMLHTMLOutput {
     private Double longitude = 0.0;
     private ReferencedEnvelope projectedBbox;
     private String templateHeader;
+    private MapMLHTMLOptions.Viewer viewer;
+    private String inlineLayer;
+    private String lang;
+    private List<AlternateLayer> alternateLayers;
+
+    /**
+     * A remote layer in another language than the document's layer
+     *
+     * @param label the layer label
+     * @param src the URL of its MapML document
+     * @param srclang its BCP 47 language tag
+     */
+    public record AlternateLayer(String label, String src, String srclang) {}
 
     private MapMLHTMLOutput(HTMLOutputBuilder builder) {
         this.latitude = builder.latitude;
@@ -44,6 +61,27 @@ public class MapMLHTMLOutput {
         this.sourceUrL = builder.sourceUrL;
         this.projectedBbox = builder.projectedBbox;
         this.templateHeader = builder.templateHeader;
+        this.viewer = builder.viewer;
+        this.inlineLayer = builder.inlineLayer;
+        this.lang = builder.lang;
+        this.alternateLayers = builder.alternateLayers;
+    }
+
+    /** @return the attributes of the HTML document's map-layer */
+    public static Map<String, String> layerAttributes(String layerLabel) {
+        return layerAttributes(layerLabel, null);
+    }
+
+    /**
+     * @param lang the BCP 47 language tag of the layer's content, if it has alternates in other languages, else null
+     * @return the attributes of the HTML document's inline map-layer
+     */
+    public static Map<String, String> layerAttributes(String layerLabel, String lang) {
+        Map<String, String> attributes = new LinkedHashMap<>();
+        attributes.put("label", layerLabel);
+        if (lang != null) attributes.put("lang", lang);
+        attributes.put("checked", "");
+        return attributes;
     }
 
     public static class HTMLOutputBuilder {
@@ -56,6 +94,39 @@ public class MapMLHTMLOutput {
         private Double latitude = 0.0;
         private Double longitude = 0.0;
         private String templateHeader = "";
+        private MapMLHTMLOptions.Viewer viewer = MapMLHTMLOptions.Viewer.LEAFLET;
+        private String inlineLayer;
+        private String lang;
+        private List<AlternateLayer> alternateLayers = new ArrayList<>();
+
+        public HTMLOutputBuilder setViewer(MapMLHTMLOptions.Viewer viewer) {
+            this.viewer = viewer;
+            return this;
+        }
+
+        /**
+         * @param inlineLayer the map-layer element markup, containing its MapML content, used instead of a map-layer
+         *     referring to the source URL
+         */
+        public HTMLOutputBuilder setInlineLayer(String inlineLayer) {
+            this.inlineLayer = inlineLayer;
+            return this;
+        }
+
+        /**
+         * @param lang the BCP 47 language tag of the layer, given when it has alternates in other languages, as its
+         *     srclang, or the inline layer's lang
+         */
+        public HTMLOutputBuilder setLang(String lang) {
+            this.lang = lang;
+            return this;
+        }
+
+        /** Adds a remote layer that is an alternate of the layer in another language */
+        public HTMLOutputBuilder addAlternateLayer(AlternateLayer alternateLayer) {
+            this.alternateLayers.add(alternateLayer);
+            return this;
+        }
 
         public HTMLOutputBuilder setLayerLabel(String layerLabel) {
             this.layerLabel = layerLabel;
@@ -112,14 +183,14 @@ public class MapMLHTMLOutput {
                 .append("</title>\n")
                 .append("<meta charset='utf-8'>\n")
                 .append("<script type=\"module\"  src=\"")
-                .append(buildViewerPath(request, "viewer/widget/mapml.js"))
+                .append(buildViewerPath(request, "viewer/widget/" + viewer.getScript()))
                 .append("\"></script>\n")
                 .append("<style>\n")
                 .append("html, body { height: 100%; }\n")
                 .append("* { margin: 0; padding: 0; }\n")
                 .append(
                         "mapml-viewer:defined { max-width: 100%; width: 100%; height: 100%; border: none; vertical-align: middle }\n")
-                .append("mapml-viewer:not(:defined) > * { display: none; } n")
+                .append("mapml-viewer:not(:defined) > * { display: none; }\n")
                 .append("map-layer { display: none; }\n")
                 .append("</style>\n");
         appendProjectionScript(projType, sb);
@@ -142,17 +213,32 @@ public class MapMLHTMLOutput {
                 .append("\" ")
                 .append("lon=\"")
                 .append(longitude)
-                .append("\" controls controlslist=\"geolocation\">\n")
-                .append("<map-layer label=\"")
-                .append(escapeHtml4(layerLabel))
-                .append("\" ")
-                .append("src=\"")
-                .append(sourceUrL)
-                .append("\" checked></map-layer>\n")
-                .append("</mapml-viewer>\n");
+                .append("\" controls controlslist=\"geolocation\">\n");
+        if (inlineLayer != null) {
+            sb.append(inlineLayer.strip()).append("\n");
+        } else {
+            appendRemoteLayer(sb, layerLabel, sourceUrL, lang);
+        }
+        for (AlternateLayer alternate : alternateLayers) {
+            appendRemoteLayer(sb, alternate.label(), alternate.src(), alternate.srclang());
+        }
+        sb.append("</mapml-viewer>\n");
         appendProjectionText(projType, sb);
         sb.append("</body>\n").append("</html>");
         return sb.toString();
+    }
+
+    private static void appendRemoteLayer(StringBuilder sb, String label, String src, String srclang) {
+        sb.append("<map-layer label=\"")
+                .append(escapeHtml4(label))
+                .append("\" ")
+                .append("src=\"")
+                .append(src)
+                .append("\" ");
+        if (srclang != null) {
+            sb.append("srclang=\"").append(escapeHtml4(srclang)).append("\" ");
+        }
+        sb.append("checked></map-layer>\n");
     }
 
     private void appendProjectionScript(MapMLProjection projType, StringBuilder sb) {

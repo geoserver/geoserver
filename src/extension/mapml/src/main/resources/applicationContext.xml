@@ -82,6 +82,7 @@
     </bean>
     <bean id="mapMLHTMLProducer" class="org.geoserver.mapml.MapMLHTMLOutputFormat">
         <constructor-arg index="0" ref="wms"/>
+        <constructor-arg index="1" ref="mapMLEncoder"/>
     </bean>
 
     <bean id="mapMLTCRSSettingsPage" class="org.geoserver.web.MenuPageInfo">

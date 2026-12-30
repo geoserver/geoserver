@@ -69,6 +69,18 @@ public final class MapMLConstants {
     /** MapML layer metadata remote client request */
     public static final String MAPML_USE_REMOTE = "mapml.useRemote";
 
+    /** HTML preview format_options key selecting the MapML viewer implementation */
+    public static final String MAPML_VIEWER_FO = "mapmlviewer";
+
+    /** HTML preview format_options key selecting remote (src) or inline map-layer content */
+    public static final String MAPML_CONTENT_FO = "mapmlcontent";
+
+    /** MapML layer / global metadata for the HTML preview viewer implementation */
+    public static final String MAPML_VIEWER = "mapml.viewer";
+
+    /** MapML layer / global metadata for the HTML preview map-layer content mode */
+    public static final String MAPML_CONTENT = "mapml.content";
+
     /** MapML layer resource metadata */
     public static final String RESOURCE_METADATA = "resource.metadata";
 
@@ -116,6 +128,12 @@ public final class MapMLConstants {
 
     /** USE_FEATURES */
     public static final String USE_FEATURES = "useFeatures";
+
+    /** VIEWER component id */
+    public static final String VIEWER = "viewer";
+
+    /** CONTENT component id */
+    public static final String CONTENT = "content";
 
     /** USE_MULTIEXTENTS */
     public static final String USE_MULTIEXTENTS = "useMultiExtents";

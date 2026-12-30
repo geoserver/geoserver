@@ -101,9 +101,9 @@ public class MapMLLayerGroupConfigurationPanelTest extends GeoServerWicketTestSu
         FormTester ft = tester.newFormTester("form");
         tester.assertModelValue("form:panel:licenseTitle", null);
         tester.assertModelValue("form:panel:licenseLink", null);
-        tester.assertModelValue("form:panel:useTiles", null);
-        tester.assertModelValue("form:panel:useFeatures", null);
-        tester.assertModelValue("form:panel:useMultiExtents", null);
+        tester.assertModelValue("form:panel:useTiles", false);
+        tester.assertModelValue("form:panel:useFeatures", false);
+        tester.assertModelValue("form:panel:useMultiExtents", false);
 
         ft.setValue("panel:licenseTitle", "A Fake Layer Group Title");
         ft.setValue("panel:licenseLink", "https://example.org/mapml/layergroup");
@@ -144,9 +144,9 @@ public class MapMLLayerGroupConfigurationPanelTest extends GeoServerWicketTestSu
         FormTester ft = tester.newFormTester("form");
         tester.assertModelValue("form:panel:licenseTitle", null);
         tester.assertModelValue("form:panel:licenseLink", null);
-        tester.assertModelValue("form:panel:useTiles", null);
-        tester.assertModelValue("form:panel:useFeatures", null);
-        tester.assertModelValue("form:panel:useMultiExtents", null);
+        tester.assertModelValue("form:panel:useTiles", false);
+        tester.assertModelValue("form:panel:useFeatures", false);
+        tester.assertModelValue("form:panel:useMultiExtents", false);
 
         ft.setValue("panel:licenseTitle", "A Mixed Data Layer Group");
         ft.setValue("panel:licenseLink", "https://example.org/mapml/mixed");

@@ -57,7 +57,27 @@ public class MapMLGetFeatureOutputFormat extends WFSGetFeatureOutputFormat {
     @Override
     protected void write(FeatureCollectionResponse featureCollectionResponse, OutputStream out, Operation getFeature)
             throws IOException, ServiceException {
+        Mapml mapml = getMapMLDocument(featureCollectionResponse, getFeature, base, path, query);
 
+        // write to output based on global verbose setting
+        boolean verbose = gs.getGlobal().getSettings().isVerbose();
+        mapMLEncoder.encode(mapml, out, verbose);
+    }
+
+    /**
+     * Build the MapML document of a GetFeature response
+     *
+     * @param base the base URL of the MapML GetFeature request, for the alternate projection links
+     * @param path the path of the MapML GetFeature request, for the alternate projection links
+     * @param query the query of the MapML GetFeature request, for the alternate projection links
+     */
+    Mapml getMapMLDocument(
+            FeatureCollectionResponse featureCollectionResponse,
+            Operation getFeature,
+            String base,
+            String path,
+            Map<String, Object> query)
+            throws IOException, ServiceException {
         List<FeatureCollection> featureCollections = featureCollectionResponse.getFeatures();
         if (featureCollections.size() != 1) {
             throw new ServiceException("MapML OutputFormat does not support Multiple Feature Type output.");
@@ -83,19 +103,15 @@ public class MapMLGetFeatureOutputFormat extends WFSGetFeatureOutputFormat {
         MapMLFeatureUtil.LayerSimplfierContext layerSimplfierContext = new MapMLFeatureUtil.LayerSimplfierContext(
                 featureCollection, resourceInfo, null, numDecimals, forcedDecimal, padWithZeros, null);
         layerSimplfierContexts.add(layerSimplfierContext);
-        Mapml mapml = MapMLFeatureUtil.layerContextsToMapMLDocument(
+        return MapMLFeatureUtil.layerContextsToMapMLDocument(
                 layerSimplfierContexts,
                 null,
                 requestCRS,
-                MapMLFeatureUtil.alternateProjections(this.base, this.path, this.query),
+                MapMLFeatureUtil.alternateProjections(base, path, query),
                 false,
                 false,
                 null,
                 null);
-
-        // write to output based on global verbose setting
-        boolean verbose = gs.getGlobal().getSettings().isVerbose();
-        mapMLEncoder.encode(mapml, out, verbose);
     }
 
     /**

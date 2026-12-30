@@ -1,0 +1,86 @@
+<?xml version="1.0"?>
+<html xmlns:wicket="http://wicket.apache.org/">
+  <head/>
+  <body>
+    <wicket:panel>
+      <div class="gs-panel-MapMLDefaultsPanel">
+        <fieldset>
+          <legend>
+            <span>
+              <wicket:message key="MapMLHTMLOptions.viewerDefaultSection">MapML Viewer Default</wicket:message>
+            </span>
+          </legend>
+          <div class="gs-form">
+            <span class="choiceList" wicket:id="viewer">
+              <input type="radio"/>Leaflet</span>
+            <code class="mapml-format-option" wicket:id="viewerOption">mapmlviewer:leaflet</code>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>
+            <span>
+              <wicket:message key="MapMLHTMLOptions.contentSection">Content</wicket:message>
+            </span>
+          </legend>
+          <div class="gs-form">
+            <span class="choiceList" wicket:id="content">
+              <input type="radio"/>Remote</span>
+            <code class="mapml-format-option" wicket:id="contentOption">mapmlcontent:remote</code>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>
+            <span>
+              <wicket:message key="MapMLLayerConfigurationPanel.mapmlTileSection">Tile Settings</wicket:message>
+            </span>
+          </legend>
+          <div class="gs-form">
+            <div class="choiceItem">
+              <input id="useTiles" type="checkbox" wicket:id="useTiles"/>
+              <label for="useTiles">
+                <wicket:message key="MapMLLayerConfigurationPanel.mapmlUseTiles">Use Tiles</wicket:message>
+              </label>
+            </div>
+            <code class="mapml-format-option" wicket:id="useTilesOption">mapmlusetiles:false</code>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>
+            <span>
+              <wicket:message key="MapMLLayerConfigurationPanel.mapmlVectorSection">Vector Settings</wicket:message>
+            </span>
+          </legend>
+          <div class="gs-form">
+            <div class="choiceItem">
+              <input id="useFeatures" type="checkbox" wicket:id="useFeatures"/>
+              <label for="useFeatures">
+                <wicket:message key="MapMLLayerConfigurationPanel.mapmlUseFeatures">Use Features</wicket:message>
+              </label>
+            </div>
+            <code class="mapml-format-option" wicket:id="useFeaturesOption">mapmlusefeatures:false</code>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>
+            <span>
+              <wicket:message key="MapMLLayerConfigurationPanel.mapmlMultiExtentSection">Sub-layer settings</wicket:message>
+            </span>
+          </legend>
+          <div class="gs-form">
+            <div class="choiceItem">
+              <input id="useMultiExtents" type="checkbox" wicket:id="useMultiExtents"/>
+              <label for="useMultiExtents">
+                <wicket:message key="MapMLLayerConfigurationPanel.mapmlUseMultiExtents">Show &lt;map-extent&gt; in layer control</wicket:message>
+              </label>
+            </div>
+            <code class="mapml-format-option" wicket:id="useMultiExtentsOption">mapmlusemultiextents:false</code>
+          </div>
+        </fieldset>
+      </div>
+    </wicket:panel>
+  </body>
+</html>

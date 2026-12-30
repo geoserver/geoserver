@@ -88,6 +88,23 @@ public class MapMLWMSProxyTest extends MapMLBaseProxyTest {
     }
 
     @Test
+    public void testMapMLHTMLInlineCascading() throws Exception {
+        Catalog cat = getCatalog();
+        ResourceInfo layerMeta = cat.getLayerByName("cascadedLayer").getResource();
+        layerMeta.getMetadata().put(MapMLConstants.MAPML_USE_REMOTE, true);
+        cat.save(layerMeta);
+
+        // the HTML document format options aren't vendor options that would stop cascading
+        String path = BASE_REQUEST
+                .replace(MapMLConstants.MAPML_MIME_TYPE, MapMLConstants.MAPML_HTML_MIME_TYPE)
+                .replace(
+                        MapMLConstants.MAPML_WMS_MIME_TYPE_OPTION + ":image/png",
+                        "mapmlcontent:inline;mapmlviewer:openlayers");
+        org.jsoup.nodes.Document doc = getAsJSoup(path);
+        assertCascading(true, doc.selectFirst("map-layer map-link[rel=image]").attr("tref"));
+    }
+
+    @Test
     public void testMapMLVendorOptionsNotCascading() throws Exception {
         Catalog cat = getCatalog();
         // Verify the layer was added

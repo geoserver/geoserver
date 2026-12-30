@@ -12,6 +12,8 @@ import static org.geoserver.mapml.tcrs.TiledCRSConstants.BUILT_IN_TILED_CRS;
 import static org.geoserver.mapml.template.MapMLMapTemplate.MAPML_PREVIEW_HEAD_FTL;
 import static org.geoserver.mapml.template.MapMLMapTemplate.MAPML_XML_HEAD_FTL;
 import static org.hamcrest.CoreMatchers.containsString;
+import static org.hamcrest.CoreMatchers.endsWith;
+import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.CoreMatchers.startsWith;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
@@ -2357,5 +2359,107 @@ public class MapMLWMSTest extends MapMLTestSupport {
         assertEquals("mapml-", doc.getDocumentElement().getNodeName());
 
         // reset to default not necessary - default is false
+    }
+
+    private static String htmlPath(String layers, String formatOptions) {
+        return "wms?LAYERS=" + layers + "&STYLES=&FORMAT=" + MapMLConstants.MAPML_HTML_MIME_TYPE
+                + "&SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&SRS=MapML:WGS84"
+                + "&BBOX=-180,-90,180,90&WIDTH=300&HEIGHT=150"
+                + (formatOptions == null ? "" : "&format_options=" + formatOptions);
+    }
+
+    private static String viewerScript(Document doc) {
+        return doc.head().select("script").first().attr("src");
+    }
+
+    @Test
+    public void testHTMLViewer() throws Exception {
+        String polygons = MockData.POLYGONS.getLocalPart();
+        assertThat(viewerScript(getAsJSoup(htmlPath(polygons, null))), endsWith("/mapml/viewer/widget/mapml.js"));
+        assertThat(
+                viewerScript(getAsJSoup(htmlPath(polygons, "mapmlviewer:openlayers"))),
+                endsWith("/mapml/viewer/widget/mapml-openlayers/mapml.js"));
+        assertThat(
+                viewerScript(getAsJSoup(htmlPath(polygons, "MAPMLVIEWER:MapLibre"))),
+                endsWith("/mapml/viewer/widget/mapml-maplibre/mapml.js"));
+        // an invalid value falls back to the default
+        assertThat(
+                viewerScript(getAsJSoup(htmlPath(polygons, "mapmlviewer:googlemaps"))),
+                endsWith("/mapml/viewer/widget/mapml.js"));
+    }
+
+    @Test
+    public void testHTMLOptionsDefaultToLayerThenGlobal() throws Exception {
+        Catalog cat = getCatalog();
+        GeoServerInfo global = getGeoServer().getGlobal();
+        global.getSettings().getMetadata().put(MapMLConstants.MAPML_VIEWER, "maplibre");
+        getGeoServer().save(global);
+        LayerInfo li = cat.getLayerByName(MockData.POLYGONS.getLocalPart());
+        li.getResource().getMetadata().put(MapMLConstants.MAPML_VIEWER, "openlayers");
+        li.getResource().getMetadata().put(MAPML_USE_FEATURES, true);
+        cat.save(li);
+        try {
+            String polygons = MockData.POLYGONS.getLocalPart();
+            Document doc = getAsJSoup(htmlPath(polygons, null));
+            assertThat(viewerScript(doc), endsWith("/mapml-openlayers/mapml.js"));
+            assertThat(doc.select("map-layer").attr("src"), containsString("mapmlusefeatures%3Atrue"));
+            // the request wins
+            doc = getAsJSoup(htmlPath(polygons, "mapmlviewer:leaflet;mapmlusefeatures:false"));
+            assertThat(viewerScript(doc), endsWith("/widget/mapml.js"));
+            assertThat(doc.select("map-layer").attr("src"), containsString("mapmlusefeatures%3Afalse"));
+            // multi-layer requests use the global settings
+            doc = getAsJSoup(htmlPath(polygons + "," + MockData.LINES.getLocalPart(), null));
+            assertThat(viewerScript(doc), endsWith("/mapml-maplibre/mapml.js"));
+            assertThat(doc.select("map-layer").attr("src"), containsString("mapmlusefeatures%3Afalse"));
+        } finally {
+            global = getGeoServer().getGlobal();
+            global.getSettings().getMetadata().remove(MapMLConstants.MAPML_VIEWER);
+            getGeoServer().save(global);
+            li = cat.getLayerByName(MockData.POLYGONS.getLocalPart());
+            li.getResource().getMetadata().remove(MapMLConstants.MAPML_VIEWER);
+            cat.save(li);
+        }
+    }
+
+    @Test
+    public void testHTMLInlineContent() throws Exception {
+        String layers = MockData.POLYGONS.getLocalPart() + "," + MockData.LINES.getLocalPart();
+        String options = "mapmlusemultiextents:true";
+        Document remote = getAsJSoup(htmlPath(layers, options));
+        Document inline = getAsJSoup(htmlPath(layers, options + ";mapmlcontent:inline"));
+
+        Element remoteLayer = remote.selectFirst("mapml-viewer > map-layer");
+        Element inlineLayer = inline.selectFirst("mapml-viewer > map-layer");
+        assertFalse(inlineLayer.hasAttr("src"));
+        assertTrue(inlineLayer.hasAttr("checked"));
+        assertEquals(remoteLayer.attr("label"), inlineLayer.attr("label"));
+        // the remote MapML is requested at the requested size
+        Map<String, Object> srcParams = KvpUtils.parseQueryString(remoteLayer.attr("src"));
+        assertThat(srcParams, hasEntry("WIDTH", "300"));
+        assertThat(srcParams, hasEntry("HEIGHT", "150"));
+        assertThat(inlineLayer.outerHtml(), not(containsString("xmlns")));
+        assertNull(inlineLayer.selectFirst("map-base, map-head, map-body, map-meta[charset], map-meta[http-equiv]"));
+        // the HTML parser nests the content as the XML parser nests the remote document
+        String src = remoteLayer.attr("src");
+        Document mapml =
+                Jsoup.parse(getAsString(src.substring(src.indexOf("wms?"))), "", org.jsoup.parser.Parser.xmlParser());
+        assertEquals(2, inlineLayer.select("> map-extent").size());
+        assertEquals(
+                mapml.select("map-extent").size(),
+                inlineLayer.select("> map-extent").size());
+        assertEquals(
+                mapml.select("map-extent > map-input").size(),
+                inlineLayer.select("> map-extent > map-input").size());
+        assertEquals(links(mapml), links(inlineLayer));
+        assertEquals(
+                mapml.select("map-meta[name]").eachAttr("content"),
+                inlineLayer.select("> map-meta[name]").eachAttr("content"));
+    }
+
+    private static List<String> links(Element element) {
+        return element.select("map-link").stream()
+                .map(l -> l.attr("rel") + " " + l.attr("tref") + l.attr("href"))
+                .sorted()
+                .collect(Collectors.toList());
     }
 }

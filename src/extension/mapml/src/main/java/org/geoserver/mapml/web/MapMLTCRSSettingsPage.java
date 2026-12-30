@@ -15,6 +15,7 @@ import org.geoserver.config.SettingsInfo;
 import org.geoserver.mapml.tcrs.TiledCRSConstants;
 import org.geoserver.web.admin.ServerAdminPage;
 
+/** The global MapML settings: the TCRS definitions, and the defaults of the MapML HTML document options */
 public class MapMLTCRSSettingsPage extends ServerAdminPage {
 
     private final IModel<GeoServerInfo> globalInfoModel;
@@ -29,6 +30,7 @@ public class MapMLTCRSSettingsPage extends ServerAdminPage {
 
         MapMLTCRSSettingsPanel panel = new MapMLTCRSSettingsPanel("mapMLTCRS", settingsModel);
         form.add(panel);
+        form.add(new MapMLDefaultsPanel("mapMLDefaults", settingsModel));
 
         Button submit = new Button("submit") {
 

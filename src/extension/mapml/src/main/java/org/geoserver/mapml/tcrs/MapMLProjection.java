@@ -84,6 +84,19 @@ public class MapMLProjection {
         return isBuiltIn ? projType.value() : projection;
     }
 
+    /**
+     * Returns the name of the GWC gridset the projection is based on, which is the name of the tile layer grid subsets
+     * and of the WMTS tile matrix set. For a custom TCRS, {@link #value()} is the upper-cased requested SRS (e.g.
+     * MAPML:MY_GRIDSET), while gridset names are case sensitive and unprefixed.
+     */
+    public String getGridSetName() {
+        if (isBuiltIn) {
+            return projType.value();
+        }
+        TiledCRS tiledCRS = getTiledCRS();
+        return tiledCRS != null ? tiledCRS.getParams().getName() : projection;
+    }
+
     public ProjType unwrap() {
         return projType;
     }

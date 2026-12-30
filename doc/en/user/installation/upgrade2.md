@@ -82,7 +82,7 @@ find <GEOSERVER_DATA_DIR> -name coverage.xml -exec sed -i 's/USE_JAI_IMAGEREAD/U
 
 ### MapML Multi-Layer As Multi-Extent Configuration (GeoServer 2.27 and newer)
 
-As of GeoServer 2.28, the configuration option for MapML Multi-Layer as Multi-Extent has been moved from the WMS Administration page to the Publishing tab of the Layer Group configuration. Backwards compatibility with previously configured MapML implementations is maintained through the population of Layer Group metadata if the option was previously enabled in the WMS Administration page. For more information, see [Installation](../extensions/mapml/installation.md).
+As of GeoServer 2.28, the configuration option for MapML Multi-Layer as Multi-Extent has been moved from the WMS Administration page to the Publishing tab of the Layer Group configuration. Backwards compatibility with previously configured MapML implementations is maintained through the population of Layer Group metadata if the option was previously enabled in the WMS Administration page. For more information, see [MapML Configuration](../extensions/mapml/configuration.md#sub-layer-settings).
 
 ### FreeMarker Template Method Access (GeoServer 2.27 and newer)
 

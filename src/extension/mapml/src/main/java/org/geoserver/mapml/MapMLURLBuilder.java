@@ -397,7 +397,8 @@ public class MapMLURLBuilder {
         Map<String, Object> formatOptions = req.getFormatOptions();
         if (formatOptions != null
                 && formatOptions.size() >= 1
-                && !formatOptions.containsKey(MapMLConstants.MAPML_WMS_MIME_TYPE_OPTION.toUpperCase())) {
+                && !formatOptions.containsKey(MapMLConstants.MAPML_WMS_MIME_TYPE_OPTION.toUpperCase())
+                && !MapMLHTMLOptions.areMapMLFormatOptions(formatOptions.keySet())) {
             return true;
         }
 
